@@ -1,7 +1,8 @@
 import { Store } from './store.js';
 import { expiryInfo, toISODate } from './dates.js';
 import { cleanBarcode, lookupName } from './products.js';
-import { startScanner } from './scanner.js';
+import { scanBarcode } from './scanner.js';
+import { scanDate } from './date-scanner.js';
 import { makeXlsx } from './xlsx.js';
 
 const LOCATIONS = ['Kyl', 'Frys', 'Skafferi', 'Övrigt'];
@@ -13,6 +14,7 @@ const form = $('item-form');
 const field = form.elements;
 let editing = null;      // the item in the form; has an id when it already exists
 let stopScanner = null;
+let stopDateScanner = null;
 let lookup = null;
 let toastTimer;
 
@@ -20,8 +22,8 @@ const fill = (select, values, all) => select.replaceChildren(
   ...(all ? [new Option(all, '')] : []), ...values.map(v => new Option(v, v)));
 fill($('filter-location'), LOCATIONS, 'Alla platser');
 fill($('filter-category'), CATEGORIES, 'Alla kategorier');
-fill(field.location, LOCATIONS);
-fill(field.category, CATEGORIES);
+fill(field.location, LOCATIONS, 'Ej vald');
+fill(field.category, CATEGORIES, 'Ej vald');
 
 function el(tag, text, className = '') {
   const e = document.createElement(tag);
@@ -40,7 +42,9 @@ function render() {
     const expiry = expiryInfo(item.expiry);
     const open = el('button', '', 'item');
     open.append(el('strong', item.quantity > 1 ? `${item.name} (${item.quantity} st)` : item.name),
-      el('span', expiry.text, expiry.level), el('span', `${item.location} · ${item.category}`));
+      el('span', expiry.text, expiry.level));
+    const place = [item.location, item.category].filter(Boolean).join(' · ');
+    if (place) open.append(el('span', place));
     open.onclick = () => openEditor(item);
     const use = el('button', 'Använd', 'use');
     use.setAttribute('aria-label', `Använd en ${item.name}`);
@@ -84,7 +88,7 @@ function toast(message, undo) {
 function openScanner() {
   $('code').value = '';
   $('scanner').showModal();
-  stopScanner = startScanner($('video'), scanned, text => { $('scan-status').textContent = text; });
+  stopScanner = scanBarcode($('video'), scanned, text => { $('scan-status').textContent = text; });
 }
 
 function scanned(text) {
@@ -95,6 +99,7 @@ function scanned(text) {
   }
   $('scanner').close();
   openEditor({ barcode, ...store.product(barcode) });
+  openDateScanner();
 }
 
 function openEditor(item) {
@@ -103,15 +108,36 @@ function openEditor(item) {
   $('editor-title').textContent = isNew ? 'Ny vara' : 'Ändra vara';
   field.name.value = item.name ?? '';
   field.expiry.value = item.expiry ?? '';
-  field.location.value = item.location ?? 'Kyl';
-  field.category.value = item.category ?? 'Övrigt';
+  field.location.value = item.location ?? '';
+  field.category.value = item.category ?? '';
   field.quantity.value = item.quantity ?? 1;
   $('save-next').hidden = !isNew;
   $('delete').hidden = isNew;
   $('lookup').textContent = '';
   $('editor').showModal();
-  if (isNew) (item.name ? field.expiry : field.name).focus();
+  if (isNew && !item.barcode) field.name.focus();
   if (isNew && item.barcode && !item.name) findName(item.barcode);
+}
+
+function openDateScanner() {
+  $('date-choices').replaceChildren();
+  $('date-frame').hidden = false;
+  $('date-scanner').showModal();
+  stopDateScanner = scanDate($('date-video'), dates => {
+    if (dates.length === 1) return pickDate(dates[0]);
+    $('date-frame').hidden = true;
+    $('date-status').textContent = 'Datumet kan läsas på flera sätt. Vilket stämmer?';
+    $('date-choices').replaceChildren(...dates.map(iso => {
+      const b = el('button', new Date(iso).toLocaleDateString('sv-SE', { dateStyle: 'long', timeZone: 'UTC' }));
+      b.onclick = () => pickDate(iso);
+      return b;
+    }));
+  }, text => { $('date-status').textContent = text; });
+}
+
+function pickDate(iso) {
+  field.expiry.value = iso;
+  $('date-scanner').close();
 }
 
 async function findName(barcode) {
@@ -133,7 +159,10 @@ async function findName(barcode) {
 
 $('editor').addEventListener('close', () => { lookup?.abort(); lookup = null; });
 $('scanner').addEventListener('close', () => stopScanner?.());
+$('date-scanner').addEventListener('close', () => stopDateScanner?.());
 $('scan').onclick = openScanner;
+$('scan-date').onclick = openDateScanner;
+$('date-cancel').onclick = () => $('date-scanner').close();
 $('add').onclick = () => openEditor({});
 $('scan-cancel').onclick = () => $('scanner').close();
 $('edit-cancel').onclick = () => $('editor').close();
@@ -172,7 +201,7 @@ $('export').onclick = () => {
 
 // Refresh "days left" and changes from other tabs when the app comes back into view.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if ($('scanner').open) $('scanner').close(); return; }
+  if (document.hidden) { for (const id of ['scanner', 'date-scanner']) if ($(id).open) $(id).close(); return; }
   store.reload();
   render();
 });

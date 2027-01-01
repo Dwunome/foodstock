@@ -1,7 +1,8 @@
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
 
-// Starts the camera and calls onCode once. Returns a function that stops it.
-export function startScanner(video, onCode, onStatus) {
+// Starts the camera and calls read() repeatedly until it returns a result, which goes to onResult.
+// prepare() loads what read() needs. Returns a function that stops everything.
+export function startCamera(video, { width, height, ready, prepare, read, onResult, onStatus }) {
   let stopped = false, stream;
   const stop = () => {
     stopped = true;
@@ -9,33 +10,46 @@ export function startScanner(video, onCode, onStatus) {
     video.srcObject = null;
   };
   (async () => {
-    if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
-      onStatus('Kameraskanning stöds inte här. Använd Chrome på Android via https, eller skriv koden.');
-      return;
-    }
     onStatus('Startar kameran …');
     try {
-      const detector = new BarcodeDetector({ formats: FORMATS });
+      if (!navigator.mediaDevices) throw new Error('No camera access without https');
       stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: 'environment', width: { ideal: width }, height: { ideal: height } },
       });
       if (stopped) return stop();
       video.srcObject = stream;
       await video.play();
-      onStatus('Håll streckkoden framför kameran.');
-      while (!stopped) {
-        const [hit] = await detector.detect(video);
-        if (stopped) return;
-        if (hit) { stop(); navigator.vibrate?.(80); onCode(hit.rawValue); return; }
-        await new Promise(r => setTimeout(r, 120));
-      }
     } catch (e) {
       if (stopped) return;
       stop();
       onStatus(e.name === 'NotAllowedError'
-        ? 'Appen får inte använda kameran. Tillåt den i webbläsarens inställningar, eller skriv koden.'
-        : 'Kameran kunde inte startas. Skriv koden i stället.');
+        ? 'Appen får inte använda kameran. Tillåt den i webbläsarens inställningar, eller skriv själv.'
+        : 'Kameran kunde inte startas. Skriv själv i stället.');
+      return;
+    }
+    try {
+      const tool = await prepare();
+      if (stopped) return;
+      onStatus(ready);
+      while (!stopped) {
+        const result = await read(tool, video);
+        if (stopped) return;
+        if (result) { stop(); navigator.vibrate?.(80); onResult(result); return; }
+        await new Promise(r => setTimeout(r, 100));
+      }
+    } catch (e) {
+      if (stopped) return;
+      console.error(e);
+      stop();
+      onStatus('Skanningen kunde inte starta. Skriv själv i stället.');
     }
   })();
   return stop;
 }
+
+export const scanBarcode = (video, onResult, onStatus) => startCamera(video, {
+  width: 1280, height: 720, onResult, onStatus,
+  ready: 'Håll streckkoden framför kameran.',
+  prepare: () => new BarcodeDetector({ formats: FORMATS }),
+  read: async (detector, v) => (await detector.detect(v))[0]?.rawValue,
+});

@@ -15,9 +15,14 @@ Kameran kräver `https` (eller `localhost`) och Chrome på Android.
 Lagret sparas i webbläsaren på telefonen och delas inte än. Rensas webbplatsens data försvinner lagret.
 Streckkoder som appen inte känner igen skickas till Open Food Facts för att hämta varans namn.
 
+## Datumläsning
+
+Körs i telefonen med Tesseract (`vendor/tesseract`), så inga bilder skickas någonstans.
+Första gången laddas cirka 7 MB ner. Kan ett datum läsas på flera sätt får användaren välja.
+
 ## Plan
 
 1. Varor, platser, kategorier, bäst före-datum, streckkodsskanning och Excel-export (klart)
-2. Delat lager i Google Sheets
-3. Läsa bäst före-datum med kameran
+2. Läsa bäst före-datum med kameran (klart)
+3. Delat lager i Google Sheets
 4. Påminnelser per vara

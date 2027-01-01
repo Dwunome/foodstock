@@ -1,17 +1,20 @@
 // Network first, so updates show at once; the cache makes the app open offline.
-const CACHE = 'foodstock-v1';
+const CACHE = 'foodstock-v2';
 const FILES = ['./', 'style.css', 'icon.svg', 'manifest.webmanifest',
-  ...['app', 'store', 'dates', 'products', 'scanner', 'xlsx'].map(f => `js/${f}.js`)];
+  ...['app', 'store', 'dates', 'products', 'scanner', 'date-scanner', 'parse-date', 'xlsx'].map(f => `js/${f}.js`)];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(
+  caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(res => {
+  // The text recognition files are large and never change.
+  const cached = e.request.url.includes('/vendor/') ? caches.match(e.request) : Promise.resolve();
+  e.respondWith(cached.then(hit => hit ?? fetch(e.request).then(res => {
     if (res.ok) {
       const copy = res.clone();
       e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy)));
     }
     return res;
-  }).catch(async () => await caches.match(e.request, { ignoreSearch: true }) ?? Response.error()));
+  }).catch(async () => await caches.match(e.request, { ignoreSearch: true }) ?? Response.error())));
 });
