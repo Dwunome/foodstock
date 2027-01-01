@@ -24,101 +24,142 @@ export function boxBlur(src, w, h, rx, ry = rx) {
   return out;
 }
 
-// light: look for light text on a dark background instead.
-export function inkMap({ data, width: w, height: h }, light = false) {
-  const gray = new Float32Array(w * h);
-  for (let i = 0; i < gray.length; i++) gray[i] = 0.3 * data[i * 4] + 0.59 * data[i * 4 + 1] + 0.11 * data[i * 4 + 2];
-  const soft = boxBlur(gray, w, h, 1);
-  const around = boxBlur(gray, w, h, Math.round(h / 5));
-  return { ink: soft.map((v, i) => light ? v - around[i] : around[i] - v), w, h };
+// Highest (or with sign -1, lowest) value within r steps along rows or columns.
+function extreme(src, w, h, r, sign) {
+  const pass = (from, count, size, at) => {
+    const out = new Float32Array(from.length), queue = new Int32Array(size);
+    for (let c = 0; c < count; c++) {
+      let head = 0, tail = 0;
+      for (let i = 0; i < size + r; i++) {
+        if (i < size) {
+          const v = sign * from[at(c, i)];
+          while (tail > head && sign * from[at(c, queue[tail - 1])] <= v) tail--;
+          queue[tail++] = i;
+        }
+        if (i >= r) {
+          if (queue[head] < i - 2 * r) head++;
+          out[at(c, i - r)] = from[at(c, queue[head])];
+        }
+      }
+    }
+    return out;
+  };
+  return pass(pass(src, h, w, (y, x) => y * w + x), w, h, (x, y) => y * w + x);
 }
+
+// How much each pixel stands out from its surroundings; positive is text. Two ways of looking:
+// "thin" finds thin strokes only, which leaves out shadows, reflections and edges. Otherwise everything
+// darker than the mean around it counts, which suits thick print. light looks for light text instead.
+export function inkMap({ data, width: w, height: h }, { light = false, thin = false } = {}) {
+  let gray = new Float32Array(w * h);
+  const sign = light ? -1 : 1;
+  for (let i = 0; i < gray.length; i++) gray[i] = sign * (0.3 * data[i * 4] + 0.59 * data[i * 4 + 1] + 0.11 * data[i * 4 + 2]);
+  gray = boxBlur(gray, w, h, 1);
+  const r = Math.round(h / 40);
+  const around = thin ? extreme(extreme(gray, w, h, r, 1), w, h, r, -1) : boxBlur(gray, w, h, Math.round(h / 5));
+  return { ink: gray.map((v, i) => around[i] - v), w, h };
+}
+
+const MAX_SLOPE = 0.12;
 
 // Returns the lines that look most like text, straightened and cut to the height of the text.
 export function findLines(picture) {
   const { ink, w, h } = picture;
   let sum = 0;
   for (const v of ink) sum += v * v;
-  const limit = Math.max(8, 1.5 * Math.sqrt(sum / ink.length));
+  const limit = Math.max(6, 1.3 * Math.sqrt(sum / ink.length));
   const mask = Float32Array.from(ink, v => v > limit ? 1 : 0);
-  // Joins dots to characters and characters to words; single specks are too thin to remain.
-  const joined = boxBlur(mask, w, h, Math.round(h / 22), Math.round(h / 60));
-  const seen = new Uint8Array(w * h), stack = [];
-  let words = [];
+  // Joins dots to characters and characters to lines; single specks are too thin to remain.
+  const joined = boxBlur(mask, w, h, Math.round(h / 16), Math.round(h / 90));
+  const seen = new Uint8Array(w * h), stack = [], lines = [];
   for (let start = 0; start < joined.length; start++) {
-    if (seen[start] || joined[start] < 0.12) continue;
-    const box = { x0: w, x1: 0, y0: h, y1: 0, amount: 0 };
+    if (seen[start] || joined[start] < 0.1) continue;
+    const pixels = [];
     seen[start] = 1;
     stack.push(start);
-    const visit = j => { if (!seen[j] && joined[j] >= 0.12) { seen[j] = 1; stack.push(j); } };
+    const visit = j => { if (!seen[j] && joined[j] >= 0.1) { seen[j] = 1; stack.push(j); } };
     while (stack.length) {
-      const i = stack.pop(), x = i % w, y = (i - x) / w;
-      if (mask[i]) {
-        box.amount++;
-        box.x0 = Math.min(box.x0, x); box.x1 = Math.max(box.x1, x + 1);
-        box.y0 = Math.min(box.y0, y); box.y1 = Math.max(box.y1, y + 1);
-      }
+      const i = stack.pop(), x = i % w;
+      if (mask[i]) pixels.push(i);
       if (x > 0) visit(i - 1);
       if (x < w - 1) visit(i + 1);
-      if (y > 0) visit(i - w);
-      if (y < h - 1) visit(i + w);
+      if (i >= w) visit(i - w);
+      if (i < w * (h - 1)) visit(i + w);
     }
-    const height = box.y1 - box.y0;
-    if (height >= h * 0.05 && height <= h * 0.6) words.push(box);
+    if (pixels.length > 60) lines.push(...splitRows(pixels, w, h));
   }
-  return joinWords(words)
-    .filter(b => b.x1 - b.x0 >= 2 * (b.y1 - b.y0))
-    .sort((a, b) => b.amount - a.amount).slice(0, 4)
-    .map(b => straighten(picture, b));
+  return joinParts(lines)
+    .filter(l => l.x1 - l.x0 >= 2 * l.size)
+    .sort((a, b) => b.amount - a.amount).slice(0, 5)
+    .map(l => cutOut(picture, l));
 }
 
-// Words next to each other with about the same height belong to the same line.
-function joinWords(words) {
-  const lines = [];
-  for (const b of words.sort((a, b) => a.x0 - b.x0)) {
-    const size = b.y1 - b.y0;
-    const line = lines.find(l => {
-      const last = l.last, other = last.y1 - last.y0;
-      return b.x0 - last.x1 < 1.2 * Math.max(size, other) && Math.min(size, other) > 0.6 * Math.max(size, other)
-        && Math.min(b.y1, last.y1) - Math.max(b.y0, last.y0) > 0.6 * Math.min(size, other);
-    });
-    if (!line) { lines.push({ ...b, last: b }); continue; }
-    line.x1 = Math.max(line.x1, b.x1);
-    line.y0 = Math.min(line.y0, b.y0);
-    line.y1 = Math.max(line.y1, b.y1);
-    line.amount += b.amount;
-    line.last = b;
-  }
-  return lines;
-}
-
-function straighten({ ink, w, h }, { x0, x1, y0, y1 }) {
-  const bw = x1 - x0, tall = y1 - y0;
+// Splits connected ink into lines of text. y is the middle of the line at x = 0.
+function splitRows(pixels, w, h) {
+  const edge = Math.ceil(MAX_SLOPE * w);
   // The slope that gathers the ink in as few rows as possible.
   let best = { score: -1 };
-  for (let slope = -0.12; slope <= 0.121; slope += 0.01) {
-    const rows = new Float32Array(h + 2 * tall);
-    for (let y = y0; y < y1; y++) {
-      for (let x = x0; x < x1; x += 2) {
-        const v = ink[y * w + x];
-        if (v > 0) rows[Math.round(y - slope * (x - x0 - bw / 2)) + tall] += v;
-      }
-    }
+  for (let slope = -MAX_SLOPE; slope <= MAX_SLOPE + 0.001; slope += 0.01) {
+    const rows = new Float32Array(h + 2 * edge);
+    for (const i of pixels) { const x = i % w; rows[Math.round((i - x) / w - slope * x) + edge]++; }
     const score = rows.reduce((s, v) => s + v * v, 0);
     if (score > best.score) best = { score, slope, rows };
   }
   const { slope, rows } = best;
-  const limit = 0.12 * rows.toSorted().at(-Math.ceil(tall / 4));
-  let top = rows.findIndex(v => v > limit), bottom = rows.findLastIndex(v => v > limit) + 1;
-  top -= tall; bottom -= tall;
-  const pad = Math.round((bottom - top) * 0.2);
-  const lw = bw + 2 * pad, lh = bottom - top;
+  const soft = rows.map((_, y) => (rows[y - 1] + 2 * rows[y] + rows[y + 1]) / 4 || 0);
+  const peak = Math.max(...soft);
+  const runs = [];
+  for (let y = 0; y < soft.length; y++) {
+    if (soft[y] <= 0.18 * peak) continue;
+    const top = y;
+    while (soft[y] > 0.18 * peak) y++;
+    const last = runs.at(-1), size = y - top;
+    // A row of dots may stand free from the rest of its line.
+    const big = last && Math.max(size, last.end - last.top);
+    if (last && top - last.end < 0.2 * big && Math.min(size, last.end - last.top) < 0.5 * big) last.end = y;
+    else runs.push({ top, end: y });
+  }
+  const lines = [];
+  for (const { top, end } of runs) {
+    const size = end - top;
+    if (size < h * 0.045 || size > h * 0.6) continue;
+    const line = { slope, size, y: top + size / 2 - edge, x0: w, x1: 0, amount: 0 };
+    for (const i of pixels) {
+      const x = i % w, row = Math.round((i - x) / w - slope * x) + edge;
+      if (row >= top && row < end) { line.amount++; line.x0 = Math.min(line.x0, x); line.x1 = Math.max(line.x1, x + 1); }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+// Parts next to each other at the same height belong to the same line.
+function joinParts(parts) {
+  const lines = [];
+  for (const b of parts.sort((a, b) => a.x0 - b.x0)) {
+    const line = lines.find(a => {
+      const big = Math.max(a.size, b.size), small = Math.min(a.size, b.size);
+      const { slope } = a.x1 - a.x0 > b.x1 - b.x0 ? a : b;
+      const ya = a.y + a.slope * (a.x0 + a.x1) / 2, yb = b.y + b.slope * (b.x0 + b.x1) / 2;
+      const off = yb - ya - slope * (b.x0 + b.x1 - a.x0 - a.x1) / 2;
+      return b.x0 - a.x1 < 1.5 * big && b.x0 - a.x1 > -0.5 * big && small > 0.7 * big && Math.abs(off) < 0.25 * big;
+    });
+    if (!line) { lines.push({ ...b }); continue; }
+    const wide = line.x1 - line.x0 > b.x1 - b.x0 ? line : b;
+    Object.assign(line, { slope: wide.slope, y: wide.y, size: Math.max(line.size, b.size), x1: Math.max(line.x1, b.x1), amount: line.amount + b.amount });
+  }
+  return lines;
+}
+
+function cutOut({ ink, w, h }, { slope, y, size, x0, x1 }) {
+  const pad = Math.round(size * 0.25), lw = x1 - x0 + 2 * pad, lh = size;
   const out = new Float32Array(lw * lh);
   for (let x = 0; x < lw; x++) {
-    const sx = x0 - pad + x, shift = slope * (x - pad - bw / 2);
+    const sx = x0 - pad + x;
     if (sx < 0 || sx >= w) continue;
-    for (let y = 0; y < lh; y++) {
-      const sy = top + y + shift, i = Math.floor(sy), f = sy - i;
-      if (i >= 0 && i < h - 1) out[y * lw + x] = ink[i * w + sx] * (1 - f) + ink[(i + 1) * w + sx] * f;
+    for (let row = 0; row < lh; row++) {
+      const sy = y - size / 2 + row + slope * sx, i = Math.floor(sy), f = sy - i;
+      if (i >= 0 && i < h - 1) out[row * lw + x] = ink[i * w + sx] * (1 - f) + ink[(i + 1) * w + sx] * f;
     }
   }
   return { ink: out, w: lw, h: lh };
@@ -126,7 +167,7 @@ function straighten({ ink, w, h }, { x0, x1, y0, y1 }) {
 
 // Joins the dots and gives every line the same contrast: 0 is background and 1 is text.
 export function clean({ ink, w, h }) {
-  const r = Math.round(h * 0.05);
+  const r = Math.round(h * 0.04);
   const soft = boxBlur(boxBlur(ink, w, h, r), w, h, r);
   const strong = Math.max(soft.toSorted()[Math.floor(soft.length * 0.95)], 1e-6);
   return { ink: soft.map(v => Math.min(1, Math.max(0, (v / strong - 0.1) / 0.5))), w, h };

@@ -18,10 +18,14 @@ Streckkoder som appen inte känner igen skickas till Open Food Facts för att h�
 
 ## Datumläsning
 
-Körs i telefonen, så inga bilder skickas någonstans. `js/text-lines.js` jämnar ut ljuset och hittar textraderna.
-Siffror läses av en liten egen modell (`js/digits.js`) som är tränad på prickat tryck med `tools/train_digits.py`.
-Tesseract (`vendor/tesseract`) läser månadsnamn och annat tryck. Är de oense godkänns inget datum.
-Första gången laddas cirka 7 MB ner. Kan ett datum läsas på flera sätt får användaren välja.
+Körs i telefonen, så inga bilder skickas någonstans.
+
+1. `js/text-lines.js` tar bort skuggor och reflexer, hittar textraderna och rätar upp dem.
+2. `js/line-reader.js` läser raden med ett litet neuralt nätverk (`js/line-model.js`), tränat på prickat och vanligt tryck.
+3. `js/parse-date.js` tolkar datumet, hoppar över packdatum (`PKG`, `PROD`, `MFG`) och kontrollerar att det är rimligt.
+
+Flera bilder måste ge samma svar. Kan ett datum läsas på flera sätt får användaren välja.
+Träna om nätverket med `python3 tools/train_reader.py`.
 
 ## Plan
 

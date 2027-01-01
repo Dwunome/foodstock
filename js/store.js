@@ -26,6 +26,12 @@ export class Store {
   get(id) { return this.data.items.find(i => i.id === id); }
   product(barcode) { return Object.hasOwn(this.data.products, barcode) ? this.data.products[barcode] : undefined; }
 
+  // Names used before, as suggestions.
+  names() {
+    const all = [...this.data.items, ...Object.values(this.data.products)].map(i => i.name);
+    return [...new Set(all)].sort((a, b) => a.localeCompare(b, 'sv'));
+  }
+
   // Adds the item, or replaces the one with the same id. Returns the id.
   save(item) {
     const saved = { deletedAt: null, ...item, id: item.id ?? crypto.randomUUID() };

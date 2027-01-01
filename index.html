@@ -38,7 +38,10 @@
       <input id="code" inputmode="numeric" autocomplete="off" placeholder="Eller skriv koden" aria-label="Streckkod">
       <button>OK</button>
     </form>
-    <button id="scan-cancel" class="secondary">Avbryt</button>
+    <div class="stack">
+      <button id="no-barcode" class="secondary">Ingen streckkod? Skriv namnet</button>
+      <button id="scan-cancel" class="quiet">Avbryt</button>
+    </div>
   </dialog>
 
   <dialog id="date-scanner" aria-label="Skanna bäst före-datum">
@@ -52,7 +55,8 @@
     <form id="item-form">
       <h2 id="editor-title" tabindex="-1" autofocus></h2>
       <p id="lookup" role="status"></p>
-      <label>Namn <input name="name" required maxlength="120" autocomplete="off"></label>
+      <label>Namn <input name="name" required maxlength="120" autocomplete="off" list="names" enterkeyhint="next"></label>
+      <datalist id="names"></datalist>
       <div class="row">
         <label>Bäst före <input name="expiry" type="date"></label>
         <button type="button" id="scan-date" class="secondary">Skanna datum</button>

@@ -123,6 +123,7 @@ function openEditor(item) {
   $('editor-title').textContent = isNew ? 'Ny vara' : 'Ändra vara';
   field.name.value = item.name ?? '';
   field.expiry.value = item.expiry ?? '';
+  $('names').replaceChildren(...store.names().map(n => new Option(n)));
   choose(field.location, item.location ?? '');
   choose(field.category, item.category ?? '');
   const notify = (isNew ? item.notify ?? store.lastNotify : item.notify) ?? '';
@@ -155,6 +156,7 @@ function openDateScanner() {
 
 function pickDate(iso) {
   field.expiry.value = iso;
+  if (expiryInfo(iso).level === 'expired') $('lookup').textContent = 'Obs! Datumet har redan passerat.';
   $('date-scanner').close();
 }
 
@@ -182,6 +184,14 @@ $('scan').onclick = openScanner;
 $('scan-date').onclick = openDateScanner;
 $('date-cancel').onclick = () => $('date-scanner').close();
 $('add').onclick = () => openEditor({});
+// Enter after the name goes on to the date instead of saving without one.
+field.name.onkeydown = e => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+  e.preventDefault();
+  field.name.blur();
+  if (field.name.value.trim() && !field.expiry.value) openDateScanner();
+};
+$('no-barcode').onclick = () => { $('scanner').close(); openEditor({}); };
 $('scan-cancel').onclick = () => $('scanner').close();
 $('edit-cancel').onclick = () => $('editor').close();
 $('code-form').onsubmit = e => { e.preventDefault(); scanned($('code').value); };
