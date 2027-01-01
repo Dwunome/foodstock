@@ -3,7 +3,7 @@ import { toISODate, daysLeft } from './dates.js';
 const MONTHS = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAJ: 5, MAY: 5, MAI: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OKT: 10, OCT: 10, NOV: 11, DEC: 12, DEZ: 12 };
 const MON = `(${Object.keys(MONTHS).join('|')})[A-Z]*`;
 const GAP = '[\\s.\\-/,]*';
-const ALONE = '(?<!\\d\\s*[.\\-/]\\s*)'; // not the end of a longer date
+const ALONE = '(?<![.\\-/]\\s*)'; // not the end of a longer date
 const SEP = '(\\s*[.\\-/,]\\s*|\\s+)';
 
 const year = y => (y.length === 2 ? 2000 : 0) + Number(y);
@@ -50,7 +50,7 @@ export function parseDates(text, now = new Date()) {
     const found = new Set();
     for (const [pattern, read] of tier) {
       // The lookahead also finds overlapping matches, as in "12 05.01.27".
-      for (const m of clean.matchAll(new RegExp(`(?<![\\dA-Z])(?=${pattern}(?!\\d))`, 'g'))) {
+      for (const m of clean.matchAll(new RegExp(`(?<![^\\s().,:])(?=${pattern}(?![^\\s.,;:)]))`, 'g'))) {
         for (const iso of read(m, now)) {
           if (iso && daysLeft(iso, now) >= -365 && daysLeft(iso, now) <= 3650) found.add(iso);
         }

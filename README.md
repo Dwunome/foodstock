@@ -18,7 +18,9 @@ Streckkoder som appen inte känner igen skickas till Open Food Facts för att h�
 
 ## Datumläsning
 
-Körs i telefonen med Tesseract (`vendor/tesseract`), så inga bilder skickas någonstans.
+Körs i telefonen, så inga bilder skickas någonstans. `js/text-lines.js` jämnar ut ljuset och hittar textraderna.
+Siffror läses av en liten egen modell (`js/digits.js`) som är tränad på prickat tryck med `tools/train_digits.py`.
+Tesseract (`vendor/tesseract`) läser månadsnamn och annat tryck. Är de oense godkänns inget datum.
 Första gången laddas cirka 7 MB ner. Kan ett datum läsas på flera sätt får användaren välja.
 
 ## Plan
