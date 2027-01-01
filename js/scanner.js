@@ -23,7 +23,7 @@ export function startCamera(video, { width, height, ready, prepare, read, onResu
       video.srcObject = stream;
       await video.play();
       if (stopped) return stop();
-      stopFocus = tapToFocus(video, stream.getVideoTracks()[0], onStatus);
+      stopFocus = tapToFocus(video, stream.getVideoTracks()[0], { onStatus, ready });
     } catch (e) {
       if (stopped) return;
       stop();

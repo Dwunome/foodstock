@@ -6,23 +6,32 @@ export function pointInPicture({ clientWidth: w, clientHeight: h, videoWidth: vw
   return { x: share(x, w, vw), y: share(y, h, vh) };
 }
 
-const BACK_AFTER = 6000;
+// Chrome on Android wants the point as the camera sees it. The camera sits a quarter turn from the screen
+// of an upright phone. angle is how far the screen is turned, as in screen.orientation.
+export function pointOnSensor({ x, y }, angle) {
+  return { 0: { x: y, y: 1 - x }, 90: { x, y }, 180: { x: 1 - y, y: x }, 270: { x: 1 - x, y: 1 - y } }[angle] ?? { x, y };
+}
+
+const NEAR = 0.1; // metres
+const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // Keeps the camera in focus by itself, and lets the user tap the picture to focus there.
 // Returns a function that stops listening.
-export function tapToFocus(video, track, onStatus) {
+export function tapToFocus(video, track, { onStatus, ready }) {
   const can = track.getCapabilities?.() ?? {};
   const modes = can.focusMode ?? [];
+  // This one is not listed among the capabilities.
+  const points = !!navigator.mediaDevices.getSupportedConstraints?.().pointsOfInterest;
   const set = options => track.applyConstraints({ advanced: [options] }).catch(e => console.warn('Focus', e));
   if (modes.includes('continuous')) set({ focusMode: 'continuous' });
 
   const view = video.parentElement;
-  let timer;
+  let taps = 0;
   const tap = async event => {
     const box = video.getBoundingClientRect();
     const x = event.clientX - box.left, y = event.clientY - box.top;
-    if (!modes.includes('single-shot') && !can.pointsOfInterest) {
-      onStatus('Webbläsaren låter inte appen ställa in skärpan. Flytta mobilen lite fram och tillbaka.');
+    if (!modes.includes('continuous')) {
+      onStatus('Mobilen låter inte appen ställa in skärpan. Flytta mobilen lite fram och tillbaka.');
       return;
     }
     view.querySelector('.focus')?.remove();
@@ -32,17 +41,25 @@ export function tapToFocus(video, track, onStatus) {
     ring.style.top = `${y}px`;
     ring.onanimationend = () => ring.remove();
     view.append(ring);
+    onStatus('Ställer in skärpan …');
 
-    clearTimeout(timer);
-    const options = {};
-    if (can.pointsOfInterest) options.pointsOfInterest = [pointInPicture(video, x, y)];
-    if (modes.includes('single-shot')) options.focusMode = 'single-shot';
-    await set(options);
-    if (modes.includes('continuous') && options.focusMode) timer = setTimeout(() => set({ focusMode: 'continuous' }), BACK_AFTER);
+    const turn = ++taps;
+    // Chrome on Android never starts "single-shot" focusing. Moving the lens to near by hand and then
+    // letting go makes the camera search again.
+    if (modes.includes('manual') && can.focusDistance) {
+      const { min, max } = can.focusDistance;
+      await set({ focusMode: 'manual', focusDistance: Math.min(max, Math.max(min, NEAR)) });
+      await wait(300);
+      if (turn !== taps) return;
+    }
+    const at = pointOnSensor(pointInPicture(video, x, y), screen.orientation?.angle ?? 0);
+    await set({ focusMode: 'continuous', ...(points && { pointsOfInterest: [at] }) });
+    await wait(1200);
+    if (turn === taps) onStatus(ready);
   };
   view.addEventListener('click', tap);
   return () => {
-    clearTimeout(timer);
+    taps++;
     view.removeEventListener('click', tap);
     view.querySelector('.focus')?.remove();
   };

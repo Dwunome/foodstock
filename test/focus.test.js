@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pointInPicture } from '../js/focus.js';
+import { pointInPicture, pointOnSensor } from '../js/focus.js';
 
 test('finds the tapped point in a picture that is cut at the sides', () => {
   // A 1000 x 1000 picture in a 500 x 250 element: only the middle half of its height shows.
@@ -8,4 +8,12 @@ test('finds the tapped point in a picture that is cut at the sides', () => {
   assert.deepEqual(pointInPicture(video, 250, 125), { x: 0.5, y: 0.5 });
   assert.deepEqual(pointInPicture(video, 0, 0), { x: 0, y: 0.25 });
   assert.deepEqual(pointInPicture(video, 500, 250), { x: 1, y: 0.75 });
+});
+
+test('turns the point to the way the camera sits in an upright phone', () => {
+  // The top right corner of the screen is the top left corner of the sensor.
+  assert.deepEqual(pointOnSensor({ x: 1, y: 0 }, 0), { x: 0, y: 0 });
+  assert.deepEqual(pointOnSensor({ x: 0, y: 0 }, 0), { x: 0, y: 1 });
+  assert.deepEqual(pointOnSensor({ x: 0.5, y: 0.5 }, 0), { x: 0.5, y: 0.5 });
+  assert.deepEqual(pointOnSensor({ x: 0.2, y: 0.3 }, 90), { x: 0.2, y: 0.3 });
 });
