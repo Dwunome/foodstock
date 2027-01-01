@@ -1,5 +1,5 @@
 // Network first, so updates show at once; the cache makes the app open offline.
-const CACHE = 'foodstock-v8';
+const CACHE = 'foodstock-v9';
 const FILES = ['./', 'style.css', 'icon.svg', 'manifest.webmanifest',
   ...['app', 'store', 'dates', 'products', 'scanner', 'date-scanner', 'focus', 'camera', 'parse-date', 'read-date', 'text-lines', 'line-reader', 'line-model', 'sync', 'xlsx'].map(f => `js/${f}.js`)];
 

@@ -15,16 +15,45 @@ export function pointOnSensor({ x, y }, angle) {
 const NEAR = 0.1; // metres
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
-// Keeps the camera in focus by itself, and lets the user tap the picture to focus there.
+// The zoom steps to offer, as { label, value }. normal is the zoom the camera starts with.
+export function zoomSteps({ min, max } = {}, normal = min) {
+  const steps = [1, 2, 3].map(n => ({ label: `${n}×`, value: n * normal })).filter(s => s.value <= max);
+  return steps.length > 1 ? steps : [];
+}
+
+// Keeps the camera in focus by itself, and lets the user tap the picture to focus there, or zoom with a button.
 // Returns a function that stops listening.
 export function tapToFocus(video, track, { onStatus, ready, restart }) {
   // This one is not listed among the capabilities.
   const points = !!navigator.mediaDevices.getSupportedConstraints?.().pointsOfInterest;
-  const set = options => track.applyConstraints({ advanced: [options] }).catch(e => console.warn('Focus', e));
+  // New settings replace all the earlier ones, so the zoom goes along every time.
+  let zoom = {};
+  const set = options => track.applyConstraints({ advanced: [{ ...zoom, ...options }] }).catch(e => console.warn('Focus', e));
+  const view = video.parentElement;
+  const steps = zoomSteps(track.getCapabilities?.().zoom, track.getSettings?.().zoom);
+  const saved = `foodstock.zoom.${video.id}`;
+  const button = document.createElement('button');
+  const show = label => {
+    const step = steps.find(s => s.label === label) ?? steps[0];
+    zoom = { zoom: step.value };
+    button.textContent = step.label;
+    button.setAttribute('aria-label', `Zoom ${step.label}, tryck för att ändra`);
+  };
+  if (steps.length) {
+    button.type = 'button';
+    button.className = 'zoom';
+    button.onclick = event => {
+      event.stopPropagation();
+      show(steps[(steps.findIndex(s => s.label === button.textContent) + 1) % steps.length].label);
+      localStorage[saved] = button.textContent;
+      set({ focusMode: 'continuous' });
+    };
+    show(localStorage[saved]);
+    view.append(button);
+  }
   // Has no effect on cameras that cannot.
   set({ focusMode: 'continuous' });
 
-  const view = video.parentElement;
   let taps = 0;
   const tap = async event => {
     const box = video.getBoundingClientRect();
@@ -59,6 +88,7 @@ export function tapToFocus(video, track, { onStatus, ready, restart }) {
   return () => {
     taps++;
     view.removeEventListener('click', tap);
+    button.remove();
     view.querySelector('.focus')?.remove();
   };
 }

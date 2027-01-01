@@ -18,7 +18,13 @@ export const closeCamera = stream => stream?.getTracks().forEach(t => t.stop());
 // Opens a camera on the back of the phone. Phones with several often start with a wide angle camera that
 // cannot focus. Then the others are tried once, and the first that can focus is remembered.
 export async function openCamera(size, isStopped = () => false) {
-  const open = which => navigator.mediaDevices.getUserMedia({ video: { ...which, ...size } });
+  const get = video => navigator.mediaDevices.getUserMedia({ video });
+  // Chrome only lets the app zoom when it asks for that from the start.
+  const zoom = navigator.mediaDevices.getSupportedConstraints?.().zoom && { zoom: true };
+  const open = which => get({ ...which, ...size, ...zoom }).catch(e => {
+    if (zoom) return get({ ...which, ...size });
+    throw e;
+  });
   const byId = id => open({ deviceId: { exact: id } });
   const standard = () => open({ facingMode: 'environment' });
 
