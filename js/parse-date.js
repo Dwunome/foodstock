@@ -23,7 +23,8 @@ const TIERS = [
     [`(20\\d\\d)${GAP}${MON}${GAP}(\\d{1,2})`, m => [date(+m[1], MONTHS[m[2]], m[3])]],
   ],
   [
-    // With a full year, the separators need not be read right.
+    // With a full year, the separators need not be read right, and one of them may be missing.
+    ['(\\d\\d)[\\s.\\-/]?(\\d\\d)[\\s.\\-/]?(20\\d\\d)(?!\\d)', m => /^\d+$/.test(m[0]) ? [] : [date(+m[3], m[2], m[1])]],
     ['(20\\d\\d)[\\s.:\\-/,]+(\\d\\d)[\\s.:\\-/,]+(\\d\\d)', m => [date(+m[1], m[2], m[3])]],
     ['(20\\d\\d)[\\s.\\-/]*(\\d\\d)[\\s.\\-/]*(\\d\\d)', m => [date(+m[1], m[2], m[3])]],
     ['(\\d{1,2})[\\s.:\\-/,]+(\\d{1,2})[\\s.:\\-/,]+(20\\d\\d)', m => [date(+m[3], m[2], m[1])]],
@@ -68,7 +69,7 @@ export function findDates(text, now = new Date()) {
     // Missing spaces around a date.
     .replace(/([A-Z]{2})(?=\d\d[.\-/]\d\d[.\-/])/g, '$1 ').replace(/(20\d\d)(?=\d\d:\d\d)/g, '$1 ').replace(/(\d)(?=L\d)/g, '$1 ')
     // A complete date with a mark or a letter right next to it.
-    .replace(/[^\d\s]?(20\d\d[.\-/]\d\d[.\-/]\d\d)(?=[^\s])/g, ' $1 ').replace(/(\d\d[.\-/]\d\d[.\-/]20\d\d)(?=[^\d\s])/g, '$1 ')
+    .replace(/[^\d\s]?(20\d\d[.\-/]\d\d[.\-/]\d\d)(?=[^\s])/g, ' $1 ').replace(/(\d\d(?:[.\-/]\d\d[.\-/]?|\d\d[.\-/])20\d\d)(?=[^\d\s])/g, '$1 ')
     .replace(LABEL, '$1 ');
   // A packing date and a best before date can share a line.
   const parts = clean.split(new RegExp(`(?=${PACKED.source}|\\b(?:BBE|BB|EXP|BEST|B.ST|MHD)\\b)`)).filter(p => p && !PACKED.test(p));

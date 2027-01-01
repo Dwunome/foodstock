@@ -25,7 +25,7 @@ export function boxBlur(src, w, h, rx, ry = rx) {
 }
 
 // Highest (or with sign -1, lowest) value within r steps along rows or columns.
-function extreme(src, w, h, r, sign) {
+function extreme(src, w, h, r, sign, along = 'both') {
   const pass = (from, count, size, at) => {
     const out = new Float32Array(from.length), queue = new Int32Array(size);
     for (let c = 0; c < count; c++) {
@@ -44,33 +44,50 @@ function extreme(src, w, h, r, sign) {
     }
     return out;
   };
-  return pass(pass(src, h, w, (y, x) => y * w + x), w, h, (x, y) => y * w + x);
+  const rows = along === 'columns' ? src : pass(src, h, w, (y, x) => y * w + x);
+  return along === 'rows' ? rows : pass(rows, w, h, (x, y) => y * w + x);
 }
 
 // How much each pixel stands out from its surroundings; positive is text. Two ways of looking:
 // "thin" finds thin strokes only, which leaves out shadows, reflections and edges. Otherwise everything
 // darker than the mean around it counts, which suits thick print. light looks for light text instead.
-export function inkMap({ data, width: w, height: h }, { light = false, thin = false } = {}) {
+// metal is for fine dots on shiny, ribbed tins: bright and dark parts count the same, and long edges are left out.
+export function inkMap({ data, width: w, height: h }, { light = false, thin = false, metal = false } = {}) {
   let gray = new Float32Array(w * h);
   const sign = light ? -1 : 1;
   for (let i = 0; i < gray.length; i++) gray[i] = sign * (0.3 * data[i * 4] + 0.59 * data[i * 4 + 1] + 0.11 * data[i * 4 + 2]);
   gray = boxBlur(gray, w, h, 1);
+  if (metal) return { ink: withoutEdges(gray.map(v => 60 * Math.log(v + 10)), w, h), w, h, metal };
   const r = Math.round(h / 40);
   const around = thin ? extreme(extreme(gray, w, h, r, 1), w, h, r, -1) : boxBlur(gray, w, h, Math.round(h / 5));
   return { ink: gray.map((v, i) => around[i] - v), w, h };
+}
+
+function withoutEdges(gray, w, h) {
+  const r = Math.round(h / 65), long = Math.round(h / 9);
+  const closed = extreme(extreme(gray, w, h, r, 1), w, h, r, -1);
+  const ink = gray.map((v, i) => closed[i] - v);
+  // What goes on along a row for longer than a character is wide is an edge. Made a little thicker, to follow a slope.
+  const thick = extreme(ink, w, h, 2, 1, 'columns');
+  const edges = extreme(extreme(thick, w, h, long, -1, 'rows'), w, h, long, 1, 'rows');
+  const left = ink.map((v, i) => Math.max(0, v - edges[i]));
+  // Faint print in one place counts as much as strong print in another.
+  const near = boxBlur(left, w, h, Math.round(h / 10));
+  const mean = near.reduce((a, v) => a + v, 0) / near.length + 1e-6;
+  return left.map((v, i) => 10 * v / (near[i] + mean));
 }
 
 const MAX_SLOPE = 0.12;
 
 // Returns the lines that look most like text, straightened and cut to the height of the text.
 export function findLines(picture) {
-  const { ink, w, h } = picture;
+  const { ink, w, h, metal } = picture;
   let sum = 0;
   for (const v of ink) sum += v * v;
   const limit = Math.max(6, 1.3 * Math.sqrt(sum / ink.length));
   const mask = Float32Array.from(ink, v => v > limit ? 1 : 0);
   // Joins dots to characters and characters to lines; single specks are too thin to remain.
-  const joined = boxBlur(mask, w, h, Math.round(h / 16), Math.round(h / 90));
+  const joined = boxBlur(mask, w, h, Math.round(h / 16), Math.round(h / (metal ? 50 : 90)));
   const seen = new Uint8Array(w * h), stack = [], lines = [];
   for (let start = 0; start < joined.length; start++) {
     if (seen[start] || joined[start] < 0.1) continue;
@@ -86,7 +103,7 @@ export function findLines(picture) {
       if (i >= w) visit(i - w);
       if (i < w * (h - 1)) visit(i + w);
     }
-    if (pixels.length > 60) lines.push(...splitRows(pixels, w, h));
+    if (pixels.length > 60) lines.push(...splitRows(pixels, w, h, metal ? Math.round(h / 90) : 1));
   }
   return joinParts(lines)
     .filter(l => l.x1 - l.x0 >= 2 * l.size)
@@ -95,7 +112,8 @@ export function findLines(picture) {
 }
 
 // Splits connected ink into lines of text. y is the middle of the line at x = 0.
-function splitRows(pixels, w, h) {
+// softness evens out the rows, so that a line with dots far apart or a slight bend stays in one piece.
+function splitRows(pixels, w, h, softness) {
   const edge = Math.ceil(MAX_SLOPE * w);
   // The slope that gathers the ink in as few rows as possible.
   let best = { score: -1 };
@@ -106,7 +124,7 @@ function splitRows(pixels, w, h) {
     if (score > best.score) best = { score, slope, rows };
   }
   const { slope, rows } = best;
-  const soft = rows.map((_, y) => (rows[y - 1] + 2 * rows[y] + rows[y + 1]) / 4 || 0);
+  const soft = softness > 1 ? boxBlur(boxBlur(rows, 1, rows.length, 0, softness), 1, rows.length, 0, softness) : rows.map((_, y) => (rows[y - 1] + 2 * rows[y] + rows[y + 1]) / 4 || 0);
   const peak = Math.max(...soft);
   const runs = [];
   for (let y = 0; y < soft.length; y++) {
@@ -171,22 +189,4 @@ export function clean({ ink, w, h }) {
   const soft = boxBlur(boxBlur(ink, w, h, r), w, h, r);
   const strong = Math.max(soft.toSorted()[Math.floor(soft.length * 0.95)], 1e-6);
   return { ink: soft.map(v => Math.min(1, Math.max(0, (v / strong - 0.1) / 0.5))), w, h };
-}
-
-// Draws a cleaned line as dark text on white, in a size that suits Tesseract.
-export function toCanvas({ ink, w, h }) {
-  const image = new ImageData(w, h);
-  ink.forEach((v, i) => image.data.set([255 - 255 * v, 255 - 255 * v, 255 - 255 * v, 255], i * 4));
-  const from = new OffscreenCanvas(w, h);
-  from.getContext('2d').putImageData(image, 0, 0);
-  const scale = 40 / h, margin = 16;
-  const out = document.createElement('canvas');
-  out.width = Math.round(w * scale) + 2 * margin;
-  out.height = 40 + 2 * margin;
-  const ctx = out.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(from, margin, margin, w * scale, 40);
-  return out;
 }

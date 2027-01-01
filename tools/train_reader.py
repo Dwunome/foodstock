@@ -82,9 +82,9 @@ def font_mask(font, ch, size):
 font_mask.cache = {}
 
 
-def draw(rng, text, height):
+def draw(rng, text, height, dots=0.75):
     """Text as a mask, where height is that of a digit. Lower case may reach a little further down."""
-    dotted = rng.random() < 0.75 and text.upper() == text
+    dotted = rng.random() < dots and text.upper() == text
     font = FONTS[rng.integers(len(FONTS))]
     if not dotted:
         size = max(8, int(height / 0.72))
@@ -144,11 +144,38 @@ def resize(a, h, w):
     return along(along(a, h).T, w).T.astype(np.float32)
 
 
+def metal_ink(image, rng, size):
+    """As the metal look in js/text-lines.js, where size is how many pixels high the camera picture would be."""
+    gray = 60 * np.log(np.maximum(image, 0) + 10)
+    r, long = int(round(size / 65)), int(round(size / 9))
+    ink = cv2.morphologyEx(gray, cv2.MORPH_CLOSE, np.ones((2 * r + 1, 2 * r + 1), np.uint8)) - gray
+    thick = cv2.dilate(ink, np.ones((5, 1), np.uint8))
+    left = np.maximum(0, ink - cv2.morphologyEx(thick, cv2.MORPH_OPEN, np.ones((1, 2 * long + 1), np.uint8)))
+    near = box(left, int(round(size / 10)))
+    return 10 * left / (near + near.mean() * rng.uniform(0.6, 1.3) + 1e-6)
+
+
+def metal(shape, rng, height):
+    """Brushed metal with ribs and reflections."""
+    h, w = shape
+    yy, xx = np.mgrid[:h, :w].astype(np.float32)
+    bend = height * rng.uniform(0, 0.15) * np.sin(xx / (height * rng.uniform(0.5, 1.5)) + rng.uniform(0, 6))
+    bg = rng.uniform(70, 150) + rng.uniform(5, 45) * np.tanh(rng.uniform(1, 4) * np.sin(xx / (height * rng.uniform(0.25, 1)) + rng.uniform(0, 6))) * (yy + bend > rng.uniform(-1, 0.8) * h)
+    for _ in range(rng.integers(0, 4)):  # bright bands along the line, with a soft or a hard edge
+        d = (yy + bend - rng.uniform(0, h) - (xx - w / 2) * rng.normal(0, 0.03)) / (height * rng.uniform(0.05, 0.8))
+        bg += rng.uniform(-30, 100) / (1 + np.abs(d) ** rng.uniform(2, 8))
+    grain = rng.normal(0, 1, (h, w)).astype(np.float32)
+    along, across = (cv2.blur(grain, (1, int(rng.integers(5, 25)))), cv2.blur(grain, (int(rng.integers(5, 25)), 1)))
+    brushed = along if rng.random() < 0.7 else across
+    return np.clip(bg * (1 + brushed / brushed.std() * rng.uniform(0, 0.09)), 15, 255).astype(np.float32)
+
+
 def sample(rng):
     """One cleaned line as the app would cut it out, with its text."""
     text = some_text(rng)
     height = rng.uniform(22, 85)
-    masks, gap = draw(rng, text, height)
+    tin = rng.random() < 0.3
+    masks, gap = draw(rng, text, height, 0.95 if tin else 0.75)
     width = int(sum(m.shape[1] + gap for m in masks) + height * 1.5)
     margin = int(height * 1.1)
     full = np.zeros((int(height * 1.4) + 2 * margin, width), np.float32)
@@ -189,14 +216,18 @@ def sample(rng):
     bg += rng.uniform(0, 0.22) * contrast * box(grain, 1) * 3 if rng.random() < 0.7 else rng.uniform(0, 0.15) * contrast * np.repeat(grain[:1], h, 0)
     fade = 1 - rng.uniform(0, 0.6) * (0.5 + 0.5 * np.sin(xx / w * rng.uniform(1, 8) + rng.uniform(0, 6)))
     image = np.clip(bg - contrast * fade * full, 0, 255)
+    if tin:
+        bg = metal((h, w), rng, height)
+        image = bg * (1 - rng.uniform(0.15, 0.5) * fade * full)
 
     image = box(image, 1)
-    if rng.random() < 0.6:
+    if rng.random() < (0.75 if tin else 0.1):
+        ink = metal_ink(image, rng, rng.uniform(380, 460))
+    elif rng.random() < 0.6:
         r = int(np.clip(height * rng.uniform(0.1, 0.3), 5, 16))
-        closed = cv2.morphologyEx(image, cv2.MORPH_CLOSE, np.ones((2 * r + 1, 2 * r + 1), np.uint8))
+        ink = cv2.morphologyEx(image, cv2.MORPH_CLOSE, np.ones((2 * r + 1, 2 * r + 1), np.uint8)) - image
     else:
-        closed = box(image, int(height * rng.uniform(1, 2)))
-    ink = closed - image
+        ink = box(image, int(height * rng.uniform(1, 2))) - image
 
     top = int(round(margin + height * rng.uniform(-0.1, 0.07)))
     bottom = int(round(margin + height * rng.uniform(0.93, 1.1)))
@@ -273,7 +304,9 @@ def real_samples(job):
                 image = np.clip(image + box(rng.normal(0, rng.uniform(0, 7), image.shape).astype(np.float32), 1) * 2, 0, 255).astype(np.float32)
                 image = box(image, 1)
                 g = image if dark else -image
-                if rng.random() < 0.6:
+                if dark and rng.random() < 0.25:
+                    ink = metal_ink(image, rng, rng.uniform(380, 460))
+                elif rng.random() < 0.6:
                     r = int(np.clip(height * rng.uniform(0.1, 0.3), 5, 16))
                     ink = cv2.morphologyEx(g, cv2.MORPH_CLOSE, np.ones((2 * r + 1, 2 * r + 1), np.uint8)) - g
                 else:
@@ -301,7 +334,7 @@ def main():
     steps = int(sys.argv[2]) if len(sys.argv) > 2 else 9000
     start = time.time()
     with get_context('fork').Pool(os.cpu_count()) as pool:
-        data = [s for part in pool.imap(samples, [(i, per_seed) for i in range(160 * 7, 160 * 8)]) for s in part]
+        data = [s for part in pool.imap(samples, [(i, per_seed) for i in range(160 * 8, 160 * 9)]) for s in part]
         folder = sys.argv[3] if len(sys.argv) > 3 else None
         real = []
         if folder:
