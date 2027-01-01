@@ -37,7 +37,9 @@ button.zoom { position:absolute; z-index:1; right:8px; bottom:8px; min-width:48p
 #date-choices { display:grid; gap:8px; margin-bottom:8px; }
 #item-form, .actions, .stack { display:grid; gap:12px; } #lookup { margin:0; color:var(--muted); } #lookup:empty { display:none; }
 label { display:block; font-size:.9rem; } label input, label select { margin-top:4px; font-size:1rem; }
-.row { display:grid; grid-template-columns:3fr 2fr; gap:8px; align-items:end; } .row button { padding:0 8px; }
+.row { display:grid; grid-template-columns:3fr 2fr; gap:8px; align-items:end; } .row button { padding:0 8px; } .halves { grid-template-columns:minmax(0,1fr) minmax(160px,1fr); }
+.stepper { display:flex; gap:4px; margin-top:4px; } .stepper button { flex:0 0 48px; padding:0; font-size:1.4rem; touch-action:manipulation; } .stepper button:disabled { opacity:.4; }
+.stepper input { padding:0 2px; text-align:center; appearance:textfield; } .stepper input::-webkit-inner-spin-button { appearance:none; }
 h2:focus { outline:none; }
 .stack p, .hint { margin:0; } .hint { color:var(--muted); font-size:.9rem; margin-top:-6px; } .error { color:var(--bad); } .error:empty { display:none; } a { color:var(--accent); }
 #sync-status { max-width:640px; margin:-8px auto 0; padding:0 16px; color:var(--muted); font-size:.9rem; } #sync-status.problem { color:var(--bad); }

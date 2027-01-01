@@ -129,7 +129,7 @@ function openEditor(item) {
   const notify = (isNew ? item.notify ?? store.lastNotify : item.notify) ?? '';
   choose(field.notify, notify, notifyText(notify));
   $('notify-hint').hidden = Boolean(store.link);
-  field.quantity.value = item.quantity ?? 1;
+  setQuantity(item.quantity ?? 1);
   $('save-next').hidden = !isNew;
   $('delete').hidden = isNew;
   $('lookup').textContent = '';
@@ -191,6 +191,21 @@ field.name.onkeydown = e => {
   field.name.blur();
   if (field.name.value.trim() && !field.expiry.value) openDateScanner();
 };
+function limitSteps() {
+  const n = field.quantity.valueAsNumber;
+  $('fewer').disabled = n <= 1;
+  $('more').disabled = n >= 9999;
+}
+function setQuantity(n) {
+  field.quantity.value = n;
+  limitSteps();
+}
+const stepQuantity = by => setQuantity(Math.min(9999, Math.max(1, Math.round(field.quantity.valueAsNumber || 0) + by)));
+$('fewer').onclick = () => stepQuantity(-1);
+$('more').onclick = () => stepQuantity(1);
+field.quantity.oninput = limitSteps;
+// Typing replaces the number.
+field.quantity.onfocus = () => field.quantity.select();
 $('no-barcode').onclick = () => { $('scanner').close(); openEditor({}); };
 $('scan-cancel').onclick = () => $('scanner').close();
 $('edit-cancel').onclick = () => $('editor').close();

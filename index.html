@@ -61,9 +61,16 @@
         <label>Bäst före <input name="expiry" type="date"></label>
         <button type="button" id="scan-date" class="secondary">Skanna datum</button>
       </div>
-      <div class="row">
+      <div class="row halves">
         <label>Plats <select name="location"></select></label>
-        <label>Antal <input name="quantity" type="number" min="1" max="9999" step="1" required></label>
+        <div>
+          <label for="quantity">Antal</label>
+          <div class="stepper">
+            <button type="button" id="fewer" class="secondary" aria-label="Minska antalet">−</button>
+            <input id="quantity" name="quantity" type="number" inputmode="numeric" min="1" max="9999" step="1" required>
+            <button type="button" id="more" class="secondary" aria-label="Öka antalet">+</button>
+          </div>
+        </div>
       </div>
       <label>Notis <select name="notify"></select></label>
       <p id="notify-hint" class="hint">Notiser börjar fungera när lagret är delat.</p>
