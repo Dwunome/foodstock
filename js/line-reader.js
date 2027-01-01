@@ -3,7 +3,7 @@ import { CHARS, LAYERS } from './line-model.js';
 
 const HEIGHT = 32, MAX_WIDTH = 900;
 // A wrong digit gives a wrong date. Separators and letters matter less, since the date must fit a known format.
-const sureEnough = ({ char, p }) => p >= (/\d/.test(char) ? 0.85 : /[A-Z]/.test(char) ? 0.6 : 0.3);
+const sureEnough = ({ char, p }) => p >= (/\d/.test(char) ? 0.7 : /[A-Z]/.test(char) ? 0.6 : 0.3);
 
 const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
 const W = Object.fromEntries(Object.entries(LAYERS).map(([name, [scale, weights, biases]]) => [name, {

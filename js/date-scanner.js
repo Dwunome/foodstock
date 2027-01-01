@@ -22,14 +22,18 @@ function grab(canvas, video) {
 export function scanDate(video, onResult, onStatus) {
   const canvas = document.createElement('canvas');
   const seen = new Map();
-  let turn = 0, best = 0;
+  let turn = 0, best = 0, good = null, again = false;
   return startCamera(video, {
     width: 1920, height: 1080, onResult, onStatus,
     ready: 'Håll hela datumet i rutan, så stort som möjligt.',
     prepare: () => {},
     read: (_, v) => {
-      const { dates, whole } = readDates(grab(canvas, v), LOOKS[turn++ % LOOKS.length]);
+      // Every second time, look in the way that found a date last.
+      again = good && !again;
+      const look = again ? good : LOOKS[turn++ % LOOKS.length];
+      const { dates, whole } = readDates(grab(canvas, v), look);
       if (!dates.length) return null;
+      good = look;
       // A date that has passed may be the packing date, and one without a year may be half a date.
       // Look longer then, and prefer anything better that turns up.
       const passed = daysLeft(dates.at(-1)) < 0;

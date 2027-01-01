@@ -38,7 +38,7 @@ const TIERS = [
     [`${MON}${GAP}(20\\d\\d)`, m => [monthEnd(+m[2], MONTHS[m[1]])]],
     [`${ALONE}(\\d{1,2})\\s*[.\\-/]\\s*(20\\d\\d)`, m => [monthEnd(+m[2], +m[1])]],
   ],
-  [['(\\d\\d)(\\d\\d)(\\d\\d)', m => [date(year(m[1]), m[2], m[3]), date(year(m[3]), m[2], m[1])]]],
+  [['(\\d\\d)(\\d\\d) ?(\\d\\d)', m => [date(year(m[1]), m[2], m[3]), date(year(m[3]), m[2], m[1])]]],
   // Day and month only: the next time that date occurs, or the last one if it just passed.
   [
     [`(\\d{1,2})${GAP}${MON}${LAST}`, (m, now) => [upcoming(MONTHS[m[2]], m[1], now)]],
@@ -64,10 +64,10 @@ export function findDates(text, now = new Date()) {
   const clean = text.toUpperCase()
     .replace(/(?<=\d)O(?!KT|CT)|(?<![A-Z])O(?=\d)/g, '0')
     // The line reader has no letter O.
-    .replace(/0(?=KT|CT)/g, 'O').replace(/N0V/g, 'NOV').replace(/MAT(?=[\s.]?\d)/g, 'MAJ').replace(/F0RE/g, 'FORE').replace(/PR0D/g, 'PROD')
+    .replace(/0(?=KT|CT)/g, 'O').replace(/N0V/g, 'NOV').replace(/M\.?AT(?=[\s.]?\d)/g, 'MAJ').replace(/F0RE/g, 'FORE').replace(/PR0D/g, 'PROD')
     .replace(/\bP(K[?6C]|\?G)(?![A-Z])/g, 'PKG')
     // Missing spaces around a date.
-    .replace(/([A-Z]{2})(?=\d\d[.\-/]\d\d[.\-/])/g, '$1 ').replace(/(20\d\d)(?=\d\d:\d\d)/g, '$1 ').replace(/(\d)(?=L\d)/g, '$1 ')
+    .replace(/([A-Z]{2})(?=\d\d[.\-/]\d\d[.\-/])/g, '$1 ').replace(/(20\d\d)(?=\d\d:\d\d)/g, '$1 ').replace(/(\d)I?(?=L\d)/g, '$1 ')
     // A complete date with a mark or a letter right next to it.
     .replace(/[^\d\s]?(20\d\d[.\-/]\d\d[.\-/]\d\d)(?=[^\s])/g, ' $1 ').replace(/(\d\d(?:[.\-/]\d\d[.\-/]?|\d\d[.\-/])20\d\d)(?=[^\d\s])/g, '$1 ')
     .replace(LABEL, '$1 ');
