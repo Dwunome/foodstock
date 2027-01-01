@@ -17,23 +17,18 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 
 // Keeps the camera in focus by itself, and lets the user tap the picture to focus there.
 // Returns a function that stops listening.
-export function tapToFocus(video, track, { onStatus, ready }) {
-  const can = track.getCapabilities?.() ?? {};
-  const modes = can.focusMode ?? [];
+export function tapToFocus(video, track, { onStatus, ready, restart }) {
   // This one is not listed among the capabilities.
   const points = !!navigator.mediaDevices.getSupportedConstraints?.().pointsOfInterest;
   const set = options => track.applyConstraints({ advanced: [options] }).catch(e => console.warn('Focus', e));
-  if (modes.includes('continuous')) set({ focusMode: 'continuous' });
+  // Has no effect on cameras that cannot.
+  set({ focusMode: 'continuous' });
 
   const view = video.parentElement;
   let taps = 0;
   const tap = async event => {
     const box = video.getBoundingClientRect();
     const x = event.clientX - box.left, y = event.clientY - box.top;
-    if (!modes.includes('continuous')) {
-      onStatus('Mobilen låter inte appen ställa in skärpan. Flytta mobilen lite fram och tillbaka.');
-      return;
-    }
     view.querySelector('.focus')?.remove();
     const ring = document.createElement('div');
     ring.className = 'focus';
@@ -41,6 +36,9 @@ export function tapToFocus(video, track, { onStatus, ready }) {
     ring.style.top = `${y}px`;
     ring.onanimationend = () => ring.remove();
     view.append(ring);
+    const can = track.getCapabilities?.() ?? {};
+    const modes = can.focusMode ?? [];
+    if (!modes.includes('continuous')) return restart();
     onStatus('Ställer in skärpan …');
 
     const turn = ++taps;
