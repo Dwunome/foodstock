@@ -22,20 +22,23 @@ function grab(canvas, video) {
 export function scanDate(video, onResult, onStatus) {
   const canvas = document.createElement('canvas');
   const seen = new Map();
-  let turn = 0;
+  let turn = 0, best = 0;
   return startCamera(video, {
     width: 1920, height: 1080, onResult, onStatus,
     ready: 'Håll hela datumet i rutan, så stort som möjligt.',
     prepare: () => {},
     read: (_, v) => {
-      const dates = readDates(grab(canvas, v), LOOKS[turn++ % LOOKS.length]);
+      const { dates, whole } = readDates(grab(canvas, v), LOOKS[turn++ % LOOKS.length]);
       if (!dates.length) return null;
+      // A date that has passed may be the packing date, and one without a year may be half a date.
+      // Look longer then, and prefer anything better that turns up.
+      const passed = daysLeft(dates.at(-1)) < 0;
+      const quality = (whole ? 2 : 0) + (passed ? 0 : 1);
+      best = Math.max(best, quality);
+      if (quality < best) return null;
       const key = dates.join();
       seen.set(key, (seen.get(key) ?? 0) + 1);
-      // A date that has passed may be the packing date, so look longer for a later one.
-      const passed = daysLeft(dates.at(-1)) < 0;
-      const later = [...seen.keys()].some(k => daysLeft(k.split(',').at(-1)) >= 0);
-      return seen.get(key) >= (passed ? 5 : 2) && !(passed && later) ? dates : null;
+      return seen.get(key) >= (quality === 3 ? 2 : 5) ? dates : null;
     },
   });
 }

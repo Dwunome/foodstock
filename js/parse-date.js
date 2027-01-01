@@ -17,10 +17,15 @@ const monthEnd = (y, m) => m >= 1 && m <= 12 ? toISODate(new Date(y, m, 0)) : nu
 
 // Most reliable formats first. Each returns every possible reading of a match.
 const TIERS = [
-  [[`(\\d{1,2})${GAP}${MON}${GAP}(\\d{4}|\\d{2})`, m => [date(year(m[3]), MONTHS[m[2]], m[1])]]],
   [
-    [`(20\\d\\d)${SEP}(\\d{1,2})\\2(\\d{1,2})`, m => [date(+m[1], m[3], m[4])]],
-    // With a full year last, the separators need not be read right.
+    [`(\\d{1,2})${GAP}${MON}${GAP}(\\d{4}|\\d{2})`, m => [date(year(m[3]), MONTHS[m[2]], m[1])]],
+    [`${MON}${GAP}(\\d{1,2})[\\s.\\-/,]+(\\d{4}|\\d{2})`, m => [date(year(m[3]), MONTHS[m[1]], m[2])]],
+    [`(20\\d\\d)${GAP}${MON}${GAP}(\\d{1,2})`, m => [date(+m[1], MONTHS[m[2]], m[3])]],
+  ],
+  [
+    // With a full year, the separators need not be read right.
+    ['(20\\d\\d)[\\s.:\\-/,]+(\\d\\d)[\\s.:\\-/,]+(\\d\\d)', m => [date(+m[1], m[2], m[3])]],
+    ['(20\\d\\d)[\\s.\\-/]*(\\d\\d)[\\s.\\-/]*(\\d\\d)', m => [date(+m[1], m[2], m[3])]],
     ['(\\d{1,2})[\\s.:\\-/,]+(\\d{1,2})[\\s.:\\-/,]+(20\\d\\d)', m => [date(+m[3], m[2], m[1])]],
   ],
   [[`(\\d\\d)${SEP}(\\d\\d)\\2(\\d\\d)`, m => [date(year(m[4]), m[3], m[1]), date(year(m[1]), m[3], m[4])]]],
@@ -36,7 +41,7 @@ const TIERS = [
   // Day and month only: the next time that date occurs, or the last one if it just passed.
   [
     [`(\\d{1,2})${GAP}${MON}${LAST}`, (m, now) => [upcoming(MONTHS[m[2]], m[1], now)]],
-    [`${ALONE}(\\d{1,2})\\s*[.\\-/]\\s*(\\d{1,2})${LAST}`, (m, now) => [upcoming(m[2], m[1], now)]],
+    [`${ALONE}(\\d\\d)\\s*[.\\-/]\\s*(\\d\\d)${LAST}`, (m, now) => [upcoming(m[2], m[1], now)]],
   ],
 ];
 
@@ -49,9 +54,12 @@ function upcoming(m, d, now) {
 const PACKED = /\b(PKG|PKD|PACK|PACKED|PACKAD|PROD|PRODUCED|PRODUCTION|MFG|MFD|TILLV)\b/;
 const LABEL = /\b(BBE|BB|BF|BBD|EXP|EXPIRY|MHD|TMC|DLC|DATE|DATO|DATUM|END|BEFORE|F.RE|PKG|PKD|PROD|MFG|MFD)(?=\d)/g;
 
-// Returns the possible best before dates in the text, as ISO dates. More than one means the user must choose.
+export const parseDates = (text, now) => findDates(text, now).dates;
+
+// Returns { dates, whole }: the possible best before dates in the text, as ISO dates. More than one means the
+// user must choose. whole is false when only a day and a month were found, which may be a part of a longer date.
 // Dates that have passed are only returned when there is no later one. Packing dates are left out when labeled.
-export function parseDates(text, now = new Date()) {
+export function findDates(text, now = new Date()) {
   const clean = text.toUpperCase()
     .replace(/(?<=\d)O(?!KT|CT)|(?<![A-Z])O(?=\d)/g, '0')
     // The line reader has no letter O.
@@ -59,10 +67,12 @@ export function parseDates(text, now = new Date()) {
     .replace(/\bP(K[?6C]|\?G)(?![A-Z])/g, 'PKG')
     // Missing spaces around a date.
     .replace(/([A-Z]{2})(?=\d\d[.\-/]\d\d[.\-/])/g, '$1 ').replace(/(20\d\d)(?=\d\d:\d\d)/g, '$1 ').replace(/(\d)(?=L\d)/g, '$1 ')
+    // A complete date with a mark or a letter right next to it.
+    .replace(/[^\d\s]?(20\d\d[.\-/]\d\d[.\-/]\d\d)(?=[^\s])/g, ' $1 ').replace(/(\d\d[.\-/]\d\d[.\-/]20\d\d)(?=[^\d\s])/g, '$1 ')
     .replace(LABEL, '$1 ');
   // A packing date and a best before date can share a line.
   const parts = clean.split(new RegExp(`(?=${PACKED.source}|\\b(?:BBE|BB|EXP|BEST|B.ST|MHD)\\b)`)).filter(p => p && !PACKED.test(p));
-  if (!parts.length) return [];
+  if (!parts.length) return { dates: [], whole: false };
   const source = parts.join(' | ');
   for (const tier of TIERS) {
     const found = new Set();
@@ -77,8 +87,8 @@ export function parseDates(text, now = new Date()) {
     if (found.size) {
       const all = [...found].sort();
       const ahead = all.filter(iso => daysLeft(iso, now) >= 0);
-      return ahead.length ? ahead : all;
+      return { dates: ahead.length ? ahead : all, whole: tier !== TIERS.at(-1) };
     }
   }
-  return [];
+  return { dates: [], whole: false };
 }

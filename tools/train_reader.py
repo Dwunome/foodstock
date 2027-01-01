@@ -1,12 +1,16 @@
 """Trains the reader in js/line-model.js on generated lines of text.
 
     pip install jax optax numpy pillow opencv-python-headless
-    python3 tools/train_reader.py [lines per process seed] [steps]
+    python3 tools/train_reader.py [lines per process seed] [steps] [folder]
+
+folder is the unpacked Products-Real/train of the ExpDate dataset (Seker and Ahn 2022, KIST, CC BY 4.0,
+https://felizang.github.io/expdate/). Its photos are then mixed with the generated lines. The photos in
+Products-Real/evaluation are for measuring only. Training goes on from js/line-model.js when it exists.
 
 It reads a whole line at once (a small convolutional network with CTC), so characters that touch or
 have missing dots can be told apart by their surroundings. ink() and clean() must match js/text-lines.js.
 """
-import base64, os, subprocess, sys, time
+import base64, json, os, re, subprocess, sys, time
 from multiprocessing import get_context
 import cv2
 import numpy as np
@@ -221,16 +225,94 @@ def samples(job):
     return out
 
 
+def real_samples(job):
+    """Lines cut out of real photos, each in several variants of light, sharpness, size and angle."""
+    folder, names, count, seed = job
+    rng = np.random.default_rng(seed)
+    notes = json.load(open(os.path.join(folder, 'annotations.json')))
+    out = []
+    for name in names:
+        photo = None
+        for a in notes[name]['ann']:
+            text = ' '.join((a.get('transcription') or '').upper().split())
+            x0, y0, x1, y1 = a['bbox']
+            w, h = x1 - x0, y1 - y0
+            if not text or len(text) > 30 or h < 8 or w < 1.8 * h or w > 18 * h:
+                continue
+            if photo is None:
+                photo = cv2.imread(os.path.join(folder, 'images', name))[:, :, ::-1]
+                if photo.shape[:2] != (notes[name]['height'], notes[name]['width']):
+                    break
+                photo = (photo @ np.array([0.3, 0.59, 0.11])).astype(np.float32)
+            label = [INDEX.get(c, INDEX['#']) for c in text]
+            # Around the box there is mostly background, so the text is what differs the most from that.
+            pad = max(2, int(h * 0.3))
+            wide_part = photo[max(0, y0 - pad):y1 + pad, max(0, x0 - pad):x1 + pad]
+            inner = photo[max(0, y0):y1, max(0, x0):x1]
+            around = (wide_part.sum() - inner.sum()) / max(1, wide_part.size - inner.size)
+            cut_at, _ = cv2.threshold(inner.clip(0, 255).astype(np.uint8), 0, 255, cv2.THRESH_OTSU)
+            low, high = inner[inner <= cut_at], inner[inner > cut_at]
+            if not len(low) or not len(high):
+                continue
+            dark = around - low.mean() > high.mean() - around
+            for _ in range(count):
+                height = rng.uniform(24, 85)
+                s = height / h
+                margin = height * 1.1
+                size = int(w * s + 2 * margin), int(height + 2 * margin)
+                angle = rng.normal(0, 0.012)
+                shear = rng.choice([0, 1]) * rng.normal(0, 0.1)
+                sx = s * rng.uniform(0.85, 1.18)
+                m = np.array([[sx, shear * s, 0], [angle * s, s, 0]])
+                m[:, 2] = np.array(size) / 2 - m[:, :2] @ [(x0 + x1) / 2, (y0 + y1) / 2]
+                image = cv2.warpAffine(photo, m.astype(np.float32), size, flags=cv2.INTER_AREA if s < 0.6 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+                image = box(image, int(rng.choice([0, 0, 0, 1, round(height * 0.03)])))
+                image = image * rng.uniform(0.45, 1.15) + rng.uniform(-10, 30)
+                xx = np.arange(size[0]) / size[0]
+                image = image * (1 + rng.normal(0, 0.15) * np.sin(xx * rng.uniform(1, 9) + rng.uniform(0, 6)))
+                image = np.clip(image + box(rng.normal(0, rng.uniform(0, 7), image.shape).astype(np.float32), 1) * 2, 0, 255).astype(np.float32)
+                image = box(image, 1)
+                g = image if dark else -image
+                if rng.random() < 0.6:
+                    r = int(np.clip(height * rng.uniform(0.1, 0.3), 5, 16))
+                    ink = cv2.morphologyEx(g, cv2.MORPH_CLOSE, np.ones((2 * r + 1, 2 * r + 1), np.uint8)) - g
+                else:
+                    ink = box(g, int(height * rng.uniform(1, 2))) - g
+                top, bottom = int(margin + height * rng.uniform(-0.1, 0.06)), int(margin + height * rng.uniform(0.94, 1.1))
+                side = int(height * rng.uniform(0.1, 0.35))
+                wide = (w * sx) / 2
+                left, right = max(0, int(size[0] / 2 - wide - side)), int(size[0] / 2 + wide + side)
+                v = clean(ink[top:bottom, left:right])
+                if v.shape[1] <= MAXW:
+                    out.append((np.round(v * 255).astype(np.uint8), label))
+    return out
+
+
+def load(path):
+    text = open(path).read()
+    if re.search("CHARS = '(.*)';", text)[1] != CHARS:
+        return None
+    return {n + s: v for n, scale, w, b in re.findall(r"(\w+): \[([^,]+), '([^']*)', '([^']*)'\]", text)
+            for s, v in (('', np.frombuffer(base64.b64decode(w), np.int8).astype(np.float32) * float(scale)), ('b', np.frombuffer(base64.b64decode(b), '<f4')))}
+
+
 def main():
     per_seed = int(sys.argv[1]) if len(sys.argv) > 1 else 400
     steps = int(sys.argv[2]) if len(sys.argv) > 2 else 9000
     start = time.time()
     with get_context('fork').Pool(os.cpu_count()) as pool:
-        data = [s for part in pool.imap(samples, [(i, per_seed) for i in range(160)]) for s in part]
+        data = [s for part in pool.imap(samples, [(i, per_seed) for i in range(160 * 7, 160 * 8)]) for s in part]
+        folder = sys.argv[3] if len(sys.argv) > 3 else None
+        real = []
+        if folder:
+            names = sorted(json.load(open(os.path.join(folder, 'annotations.json'))))
+            jobs = [(folder, names[i::40], 24, 5000 + i) for i in range(40)]
+            real = [s for part in pool.imap(real_samples, jobs) for s in part]
+            print(len(real), 'real lines', flush=True)
     print(len(data), 'lines', round(time.time() - start), 's', flush=True)
 
     import jax, jax.numpy as jnp, optax
-    test, data = data[:1000], data[1000:]
+    test, data = data[:1000], data[1000:] + real
     # Lines of about the same length go together.
     order = sorted(range(len(data)), key=lambda i: data[i][0].shape[1])
     batch = 32
@@ -271,7 +353,7 @@ def main():
         x = x + jax.nn.relu(conv1(x, 'e2', 2))
         return conv1(x, 'o')
 
-    opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adamw(optax.cosine_onecycle_schedule(steps, 3e-3, 0.1), weight_decay=1e-4))
+    opt = optax.chain(optax.clip_by_global_norm(1.0), optax.adamw(optax.cosine_onecycle_schedule(steps, 2.5e-3, 0.1), weight_decay=1e-4))
     loss = lambda p, x, n, y, m, key: (optax.ctc_loss(net(p, x, key), n, y, m) / (1 - m).sum(1)).mean()
 
     @jax.jit
@@ -303,6 +385,11 @@ def main():
 
     key = jax.random.PRNGKey(0)
     p = init(key)
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'js', 'line-model.js')
+    old = load(path) if os.path.exists(path) else None
+    if old:
+        p = {k: jnp.array(old[k]).reshape(v.shape) for k, v in p.items()}
+        print('goes on from the saved model', evaluate(p), flush=True)
     state = opt.init(p)
     rng = np.random.default_rng(0)
     for step in range(steps):
