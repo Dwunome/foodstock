@@ -1,11 +1,12 @@
 """Trains the reader in js/line-model.js on generated lines of text.
 
     pip install jax optax numpy pillow opencv-python-headless
-    python3 tools/train_reader.py [lines per process seed] [steps] [folder]
+    python3 tools/train_reader.py [lines per process seed] [steps] [folder] [surfaces]
 
 folder is the unpacked Products-Real/train of the ExpDate dataset (Seker and Ahn 2022, KIST, CC BY 4.0,
 https://felizang.github.io/expdate/). Its photos are then mixed with the generated lines. The photos in
 Products-Real/evaluation are for measuring only. Training goes on from js/line-model.js when it exists.
+surfaces is a folder with png pictures of packages without text, which generated text is then printed on.
 
 It reads a whole line at once (a small convolutional network with CTC), so characters that touch or
 have missing dots can be told apart by their surroundings. ink() and clean() must match js/text-lines.js.
@@ -170,13 +171,32 @@ def metal(shape, rng, height):
     return np.clip(bg * (1 + brushed / brushed.std() * rng.uniform(0, 0.09)), 15, 255).astype(np.float32)
 
 
+SURFACES = []
+
+
+def surface(shape, rng, height):
+    """A part of a photo of a real surface."""
+    if not SURFACES:
+        SURFACES.extend(cv2.imread(os.path.join(sys.argv[4], f), 0) for f in sorted(os.listdir(sys.argv[4])))
+    h, w = shape
+    photo = SURFACES[rng.integers(len(SURFACES))]
+    s = height / rng.uniform(45, 80)
+    m = np.array([[s * rng.choice([-1, 1]), 0, 0], [rng.normal(0, 0.02) * s, s * rng.choice([-1, 1, 1, 1]), 0]])
+    half = min(photo.shape[1] / 2, w / 2 / s)
+    at = [rng.uniform(half, photo.shape[1] - half), photo.shape[0] * np.clip(rng.normal(0.38, 0.15), 0.1, 0.9)]
+    m[:, 2] = np.array([w / 2, h / 2]) - m[:, :2] @ at
+    bg = cv2.warpAffine(photo, m.astype(np.float32), (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT).astype(np.float32)
+    return np.clip(bg * rng.uniform(0.6, 1.3) + rng.uniform(-10, 20), 5, 255)
+
+
 def sample(rng):
     """One cleaned line as the app would cut it out, with its text."""
     text = some_text(rng)
     height = rng.uniform(22, 85)
-    tin = rng.random() < 0.3
+    tin = rng.random() < (0.45 if len(sys.argv) > 4 else 0.3)
     masks, gap = draw(rng, text, height, 0.95 if tin else 0.75)
-    width = int(sum(m.shape[1] + gap for m in masks) + height * 1.5)
+    sides = rng.uniform(0, 3, 2) * height * (tin and rng.random() < 0.5)
+    width = int(sum(m.shape[1] + gap for m in masks) + height * 1.5 + sides.sum())
     margin = int(height * 1.1)
     full = np.zeros((int(height * 1.4) + 2 * margin, width), np.float32)
     def put(masks, gap, x, y):
@@ -185,7 +205,7 @@ def sample(rng):
             if part.size:
                 np.maximum(part, m[max(0, -y):][:part.shape[0], :part.shape[1]], out=part)
             x += m.shape[1] + gap
-    put(masks, gap, height * rng.uniform(0.3, 1), margin)
+    put(masks, gap, height * rng.uniform(0.3, 1) + sides[0], margin)
     for side in (-1, 1):  # lines above and below
         if rng.random() < 0.35:
             more, g2 = draw(rng, some_text(rng), height)
@@ -217,11 +237,12 @@ def sample(rng):
     fade = 1 - rng.uniform(0, 0.6) * (0.5 + 0.5 * np.sin(xx / w * rng.uniform(1, 8) + rng.uniform(0, 6)))
     image = np.clip(bg - contrast * fade * full, 0, 255)
     if tin:
-        bg = metal((h, w), rng, height)
-        image = bg * (1 - rng.uniform(0.15, 0.5) * fade * full)
+        real = len(sys.argv) > 4 and rng.random() < 0.65
+        bg = (surface if real else metal)((h, w), rng, height)
+        image = bg * (1 - rng.uniform(0.2, 0.55) * fade * full)
 
     image = box(image, 1)
-    if rng.random() < (0.75 if tin else 0.1):
+    if rng.random() < (0.85 if tin else 0.1):
         ink = metal_ink(image, rng, rng.uniform(380, 460))
     elif rng.random() < 0.6:
         r = int(np.clip(height * rng.uniform(0.1, 0.3), 5, 16))
@@ -229,8 +250,8 @@ def sample(rng):
     else:
         ink = box(image, int(height * rng.uniform(1, 2))) - image
 
-    top = int(round(margin + height * rng.uniform(-0.1, 0.07)))
-    bottom = int(round(margin + height * rng.uniform(0.93, 1.1)))
+    top = int(round(margin + height * rng.uniform(-0.22 if tin else -0.1, 0.07)))
+    bottom = int(round(margin + height * rng.uniform(0.93, 1.25 if tin else 1.1)))
     ink = ink[top:bottom]
     v = clean(ink)
     label = [INDEX.get(c, INDEX['#']) for c in ' '.join(text.split())]
@@ -334,7 +355,7 @@ def main():
     steps = int(sys.argv[2]) if len(sys.argv) > 2 else 9000
     start = time.time()
     with get_context('fork').Pool(os.cpu_count()) as pool:
-        data = [s for part in pool.imap(samples, [(i, per_seed) for i in range(160 * 8, 160 * 9)]) for s in part]
+        data = [s for part in pool.imap(samples, [(i, per_seed) for i in range(160 * 9, 160 * 10)]) for s in part]
         folder = sys.argv[3] if len(sys.argv) > 3 else None
         real = []
         if folder:

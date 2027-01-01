@@ -105,10 +105,13 @@ export function findLines(picture) {
     }
     if (pixels.length > 60) lines.push(...splitRows(pixels, w, h, metal ? Math.round(h / 90) : 1));
   }
-  return joinParts(lines)
+  const best = joinParts(lines)
     .filter(l => l.x1 - l.x0 >= 2 * l.size)
-    .sort((a, b) => b.amount - a.amount).slice(0, 5)
-    .map(l => cutOut(picture, l));
+    .sort((a, b) => b.amount - a.amount).slice(0, 5);
+  // On metal, edges and shadows make lines too high, so try tighter cuts of the largest ones too.
+  const cuts = !metal ? best : best.flatMap((l, i) => i > 1 || l.x1 - l.x0 < w / 2 ? [l]
+    : [l, ...[-0.15, 0, 0.15].map(d => ({ ...l, y: l.y + d * l.size, size: Math.round(l.size * 0.7) }))]);
+  return cuts.map(l => cutOut(picture, l));
 }
 
 // Splits connected ink into lines of text. y is the middle of the line at x = 0.
