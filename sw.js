@@ -1,7 +1,7 @@
 // Network first, so updates show at once; the cache makes the app open offline.
-const CACHE = 'foodstock-v5';
+const CACHE = 'foodstock-v6';
 const FILES = ['./', 'style.css', 'icon.svg', 'manifest.webmanifest',
-  ...['app', 'store', 'dates', 'products', 'scanner', 'date-scanner', 'parse-date', 'read-date', 'text-lines', 'line-reader', 'line-model', 'sync', 'xlsx'].map(f => `js/${f}.js`)];
+  ...['app', 'store', 'dates', 'products', 'scanner', 'date-scanner', 'focus', 'parse-date', 'read-date', 'text-lines', 'line-reader', 'line-model', 'sync', 'xlsx'].map(f => `js/${f}.js`)];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(

@@ -1,11 +1,14 @@
+import { tapToFocus } from './focus.js';
+
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
 
 // Starts the camera and calls read() repeatedly until it returns a result, which goes to onResult.
 // prepare() loads what read() needs. Returns a function that stops everything.
 export function startCamera(video, { width, height, ready, prepare, read, onResult, onStatus }) {
-  let stopped = false, stream;
+  let stopped = false, stream, stopFocus;
   const stop = () => {
     stopped = true;
+    stopFocus?.();
     stream?.getTracks().forEach(t => t.stop());
     video.srcObject = null;
   };
@@ -19,6 +22,8 @@ export function startCamera(video, { width, height, ready, prepare, read, onResu
       if (stopped) return stop();
       video.srcObject = stream;
       await video.play();
+      if (stopped) return stop();
+      stopFocus = tapToFocus(video, stream.getVideoTracks()[0], onStatus);
     } catch (e) {
       if (stopped) return;
       stop();
@@ -48,8 +53,8 @@ export function startCamera(video, { width, height, ready, prepare, read, onResu
 }
 
 export const scanBarcode = (video, onResult, onStatus) => startCamera(video, {
-  width: 1280, height: 720, onResult, onStatus,
-  ready: 'Håll streckkoden framför kameran.',
+  width: 1920, height: 1080, onResult, onStatus,
+  ready: 'Håll streckkoden framför kameran. Tryck på bilden för skärpa.',
   prepare: () => new BarcodeDetector({ formats: FORMATS }),
   read: async (detector, v) => (await detector.detect(v))[0]?.rawValue,
 });

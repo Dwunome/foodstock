@@ -32,7 +32,7 @@
   </nav>
 
   <dialog id="scanner" aria-label="Skanna streckkod">
-    <video id="video" playsinline muted></video>
+    <div class="view"><video id="video" playsinline muted></video></div>
     <p id="scan-status" role="status"></p>
     <form id="code-form">
       <input id="code" inputmode="numeric" autocomplete="off" placeholder="Eller skriv koden" aria-label="Streckkod">
@@ -45,7 +45,7 @@
   </dialog>
 
   <dialog id="date-scanner" aria-label="Skanna bäst före-datum">
-    <div class="frame" id="date-frame"><video id="date-video" playsinline muted></video></div>
+    <div class="view frame" id="date-frame"><video id="date-video" playsinline muted></video></div>
     <p id="date-status" role="status"></p>
     <div id="date-choices"></div>
     <button id="date-cancel" class="secondary">Skriv själv eller hoppa över</button>

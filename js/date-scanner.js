@@ -25,7 +25,7 @@ export function scanDate(video, onResult, onStatus) {
   let turn = 0, best = 0, good = null, again = false;
   return startCamera(video, {
     width: 1920, height: 1080, onResult, onStatus,
-    ready: 'Håll hela datumet i rutan, så stort som möjligt.',
+    ready: 'Håll hela datumet i rutan, så stort som möjligt. Tryck på bilden för skärpa.',
     prepare: () => {},
     read: (_, v) => {
       // Every second time, look in the way that found a date last.
