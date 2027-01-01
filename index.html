@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#24603f">
+  <title>Foodstock</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Foodstock</h1>
+    <button id="export" class="quiet">Exportera till Excel</button>
+  </header>
+
+  <main>
+    <div class="filters">
+      <input id="search" type="search" placeholder="Sök vara" aria-label="Sök vara">
+      <select id="filter-location" aria-label="Plats"></select>
+      <select id="filter-category" aria-label="Kategori"></select>
+    </div>
+    <ul id="items"></ul>
+    <p id="empty" hidden></p>
+  </main>
+
+  <nav>
+    <button id="add" class="secondary">Lägg till själv</button>
+    <button id="scan">Skanna vara</button>
+  </nav>
+
+  <dialog id="scanner" aria-label="Skanna streckkod">
+    <video id="video" playsinline muted></video>
+    <p id="scan-status" role="status"></p>
+    <form id="code-form">
+      <input id="code" inputmode="numeric" autocomplete="off" placeholder="Eller skriv koden" aria-label="Streckkod">
+      <button>OK</button>
+    </form>
+    <button id="scan-cancel" class="secondary">Avbryt</button>
+  </dialog>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="item-form">
+      <h2 id="editor-title"></h2>
+      <p id="lookup" role="status"></p>
+      <label>Namn <input name="name" required maxlength="120" autocomplete="off"></label>
+      <label>Bäst före <input name="expiry" type="date"></label>
+      <div class="row">
+        <label>Plats <select name="location"></select></label>
+        <label>Antal <input name="quantity" type="number" min="1" max="9999" step="1" required></label>
+      </div>
+      <label>Kategori <select name="category"></select></label>
+      <div class="actions">
+        <button type="submit" value="next" id="save-next">Spara och skanna nästa</button>
+        <button type="submit" value="save" class="secondary">Spara</button>
+        <button type="button" id="delete" class="danger">Ta bort</button>
+        <button type="button" id="edit-cancel" class="quiet">Avbryt</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" role="status" hidden><span></span><button id="undo" class="quiet">Ångra</button></div>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
