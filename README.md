@@ -25,7 +25,9 @@ Körs i telefonen, så inga bilder skickas någonstans.
 3. `js/parse-date.js` tolkar datumet, hoppar över packdatum (`PKG`, `PROD`, `MFG`) och kontrollerar att det är rimligt.
 
 Flera bilder måste ge samma svar. Kan ett datum läsas på flera sätt får användaren välja.
-Träna om nätverket med `python3 tools/train_reader.py`.
+Träna om nätverket med `python3 tools/train_reader.py`. Träningen kan även använda riktiga foton, se början av filen.
+
+Nätverket är tränat på genererade rader och på foton ur datasetet [ExpDate](https://felizang.github.io/expdate/) (Products-Real, KIST): A. C. Seker och S. C. Ahn, "A generalized framework for recognition of expiration dates on product packages using fully convolutional networks", Expert Systems with Applications 203, 117310, 2022. Fotona är beskurna och bearbetade före träningen och finns inte i det här repot.
 
 ## Plan
 
