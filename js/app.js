@@ -4,9 +4,13 @@ import { cleanBarcode, lookupName } from './products.js';
 import { scanBarcode } from './scanner.js';
 import { scanDate } from './date-scanner.js';
 import { makeXlsx } from './xlsx.js';
+import { Sync, parseLink, makeLink } from './sync.js';
 
 const LOCATIONS = ['Kyl', 'Frys', 'Skafferi', 'Övrigt'];
 const CATEGORIES = ['Mejeri', 'Kött och fisk', 'Frukt och grönt', 'Bröd', 'Torrvaror', 'Konserver', 'Färdigmat', 'Dryck', 'Övrigt'];
+
+const NOTIFY_DAYS = [0, 1, 2, 3, 5, 7, 14, 30];
+const notifyText = n => n === 0 ? 'Samma dag' : n === 1 ? '1 dag innan' : `${n} dagar innan`;
 
 const $ = id => document.getElementById(id);
 const store = new Store();
@@ -24,6 +28,16 @@ fill($('filter-location'), LOCATIONS, 'Alla platser');
 fill($('filter-category'), CATEGORIES, 'Alla kategorier');
 fill(field.location, LOCATIONS, 'Ej vald');
 fill(field.category, CATEGORIES, 'Ej vald');
+field.notify.replaceChildren(new Option('Ingen notis', ''), ...NOTIFY_DAYS.map(n => new Option(notifyText(n), n)));
+
+// The sheet may hold values that are not in the list, so add them instead of losing them.
+function choose(select, value, label = value) {
+  if (![...select.options].some(o => o.value === String(value))) select.add(new Option(label, value));
+  select.value = value;
+}
+
+const sync = new Sync(store, { onData: render, onStatus: showStatus });
+store.onChange = () => { if (store.link) sync.soon(); };
 
 function el(tag, text, className = '') {
   const e = document.createElement(tag);
@@ -43,7 +57,8 @@ function render() {
     const open = el('button', '', 'item');
     open.append(el('strong', item.quantity > 1 ? `${item.name} (${item.quantity} st)` : item.name),
       el('span', expiry.text, expiry.level));
-    const place = [item.location, item.category].filter(Boolean).join(' · ');
+    const notice = item.expiry && item.notify != null && `Notis ${notifyText(item.notify).toLowerCase()}`;
+    const place = [item.location, item.category, notice].filter(Boolean).join(' · ');
     if (place) open.append(el('span', place));
     open.onclick = () => openEditor(item);
     const use = el('button', 'Använd', 'use');
@@ -72,8 +87,8 @@ function attempt(change) {
 }
 
 function changeWithUndo(item, change, message) {
-  const { quantity, deletedAt } = item;
-  if (attempt(change)) toast(message, () => attempt(() => store.update(item.id, { quantity, deletedAt })));
+  const before = { ...store.get(item.id) };
+  if (attempt(change)) toast(message, () => attempt(() => store.restore(before)));
 }
 
 function toast(message, undo) {
@@ -108,8 +123,11 @@ function openEditor(item) {
   $('editor-title').textContent = isNew ? 'Ny vara' : 'Ändra vara';
   field.name.value = item.name ?? '';
   field.expiry.value = item.expiry ?? '';
-  field.location.value = item.location ?? '';
-  field.category.value = item.category ?? '';
+  choose(field.location, item.location ?? '');
+  choose(field.category, item.category ?? '');
+  const notify = (isNew ? item.notify ?? store.lastNotify : item.notify) ?? '';
+  choose(field.notify, notify, notifyText(notify));
+  $('notify-hint').hidden = Boolean(store.link);
   field.quantity.value = item.quantity ?? 1;
   $('save-next').hidden = !isNew;
   $('delete').hidden = isNew;
@@ -177,6 +195,7 @@ form.onsubmit = e => {
   const saved = attempt(() => store.save({
     id: editing.id, barcode: editing.barcode ?? '', name, expiry: field.expiry.value,
     location: field.location.value, category: field.category.value, quantity: field.quantity.valueAsNumber,
+    notify: field.notify.value === '' ? null : Number(field.notify.value),
   }));
   if (!saved) { $('lookup').textContent = 'Det gick inte att spara i telefonen.'; return; }
   $('editor').close();
@@ -190,8 +209,8 @@ $('delete').onclick = () => {
 };
 
 $('export').onclick = () => {
-  const rows = store.list().map(i => [i.name, i.quantity, i.expiry ? new Date(i.expiry) : '', i.location, i.category, i.barcode]);
-  const blob = makeXlsx([['Vara', 'Antal', 'Bäst före', 'Plats', 'Kategori', 'Streckkod'], ...rows], [32, 8, 12, 12, 18, 16]);
+  const rows = store.list().map(i => [i.name, i.quantity, i.expiry ? new Date(i.expiry) : '', i.notify ?? '', i.location, i.category, i.barcode]);
+  const blob = makeXlsx([['Vara', 'Antal', 'Bäst före', 'Notis (dagar innan)', 'Plats', 'Kategori', 'Streckkod'], ...rows], [32, 8, 12, 20, 12, 18, 16]);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `foodstock-${toISODate(new Date())}.xlsx`;
@@ -199,13 +218,80 @@ $('export').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
 
+function showStatus(state, detail) {
+  const waiting = store.pending ? ` ${store.pending} ${store.pending === 1 ? 'ändring' : 'ändringar'} väntar.` : '';
+  const [text, problem] = {
+    off: [''],
+    syncing: ['Uppdaterar …'],
+    ok: [`Delat lager, uppdaterat ${new Date().toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })}`],
+    calendar: ['Lagret är uppdaterat, men notiserna i kalendern kunde inte ändras.', true],
+    offline: [`Når inte det delade lagret just nu.${waiting}`, true],
+    refused: [detail === 'key' ? 'Arket godkände inte anslutningen. Anslut igen med en ny länk.' : `Fel i arket: ${detail}`, true],
+  }[state];
+  $('sync-status').textContent = text;
+  $('sync-status').hidden = !text;
+  $('sync-status').classList.toggle('problem', Boolean(problem));
+}
+
+async function openSharing(link) {
+  const linked = store.link;
+  $('share-off').hidden = Boolean(linked);
+  $('share-on').hidden = !linked;
+  $('link').value = link ?? '';
+  $('link-error').textContent = '';
+  if (!$('sharing').open) $('sharing').showModal();
+  if (!linked) return;
+  $('qr').textContent = '';
+  const { default: qrcode } = await import('../vendor/qrcode/qrcode.js');
+  const qr = qrcode(0, 'M');
+  qr.addData(makeLink(linked, location.origin + location.pathname));
+  qr.make();
+  $('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 4 });
+}
+
+$('share').onclick = () => openSharing();
+$('share-close').onclick = () => $('sharing').close();
+$('link-form').onsubmit = e => {
+  e.preventDefault();
+  const link = parseLink($('link').value);
+  if (!link) { $('link-error').textContent = 'Länken stämmer inte. Kopiera hela länken från arket.'; return; }
+  if (!attempt(() => store.connect(link))) return;
+  $('sharing').close();
+  sync.now();
+};
+$('sync-now').onclick = () => { $('sharing').close(); sync.now(); };
+$('disconnect').onclick = () => {
+  if (!confirm('Koppla från? Varorna ligger kvar här och i arket, men uppdateras inte längre mellan dem.')) return;
+  if (attempt(() => store.disconnect())) { $('sharing').close(); showStatus('off'); }
+};
+
+// A connection link opens the app with the address and key after #. The user confirms before anything is sent.
+function readLinkFromAddress() {
+  const text = location.hash;
+  if (!text.includes('connect=')) return;
+  history.replaceState(null, '', location.pathname);
+  const link = parseLink(text);
+  const same = store.link && link?.url === store.link.url && link.key === store.link.key;
+  if (store.link && link && !same) {
+    if (!confirm('Byta till ett annat delat lager?')) return;
+    if (!attempt(() => store.disconnect())) return;
+  }
+  openSharing(same ? undefined : text);
+}
+window.addEventListener('hashchange', readLinkFromAddress);
+window.addEventListener('online', () => sync.now());
+setInterval(() => { if (!document.hidden) sync.now(); }, 60000);
+
 // Refresh "days left" and changes from other tabs when the app comes back into view.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { for (const id of ['scanner', 'date-scanner']) if ($(id).open) $(id).close(); return; }
   store.reload();
   render();
+  sync.now();
 });
 
 render();
+readLinkFromAddress();
+sync.now();
 navigator.storage?.persist?.();
 navigator.serviceWorker?.register('sw.js').catch(console.error);

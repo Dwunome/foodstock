@@ -30,7 +30,7 @@ test('items persist, are used up and can be restored', () => {
   assert.equal(store.get(id).quantity, 1);
   store.useOne(id);
   assert.equal(store.list().length, 1);
-  store.update(id, { deletedAt: null });
+  store.restore({ ...store.get(id), deletedAt: null });
   assert.equal(store.list().length, 2);
   assert.equal(store.product(milk.barcode).location, 'Kyl');
 });

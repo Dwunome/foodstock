@@ -12,7 +12,8 @@ Kameran kräver `https` (eller `localhost`) och Chrome på Android.
 
 ## Lagring
 
-Lagret sparas i webbläsaren på telefonen och delas inte än. Rensas webbplatsens data försvinner lagret.
+Lagret sparas i telefonen och fungerar utan internet. Ansluts ett Google-ark delas lagret mellan flera telefoner,
+och påminnelser läggs i Google Kalender. Se [google/README.md](google/README.md).
 Streckkoder som appen inte känner igen skickas till Open Food Facts för att hämta varans namn.
 
 ## Datumläsning
@@ -24,5 +25,5 @@ Första gången laddas cirka 7 MB ner. Kan ett datum läsas på flera sätt får
 
 1. Varor, platser, kategorier, bäst före-datum, streckkodsskanning och Excel-export (klart)
 2. Läsa bäst före-datum med kameran (klart)
-3. Delat lager i Google Sheets
-4. Påminnelser per vara
+3. Delat lager i Google Sheets (klart)
+4. Påminnelser per vara i Google Kalender (klart)
