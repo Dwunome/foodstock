@@ -1,0 +1,14 @@
+:root { color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin:0; background:#f6f7f4; color:#1b241e; font:17px/1.55 system-ui,sans-serif; }
+main { max-width:640px; margin:auto; padding:24px 16px 64px; }
+h1 { font-size:1.7rem; line-height:1.2; margin:0 0 12px; }
+h2 { display:flex; align-items:center; gap:10px; font-size:1.2rem; margin:0 0 12px; }
+h2 span { flex:none; width:34px; height:34px; border-radius:50%; background:#24603f; color:#fff; font-size:1rem; line-height:34px; text-align:center; }
+section { margin-top:24px; padding:16px; border:1px solid #d9dfd8; border-radius:14px; background:#fff; break-inside:avoid; }
+figure { margin:0 0 12px; } figure svg { display:block; width:100%; height:auto; font-family:system-ui,sans-serif; }
+ol, ul { margin:0; padding-left:24px; } li { margin:6px 0; } li::marker { font-weight:700; color:#d92d20; } ul li::marker { color:#24603f; }
+.note { margin:12px 0 0; padding:10px 12px; border-left:4px solid #24603f; background:#eef3ee; font-size:.95rem; }
+.legend { display:flex; align-items:center; gap:10px; } .legend svg { flex:none; width:68px; }
+a { color:#24603f; } dt { font-weight:600; } dd { margin:0 0 10px; }
+@media print { body { background:#fff; font-size:13px; } section { border-color:#bbb; } }

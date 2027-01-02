@@ -2,6 +2,8 @@
 
 Görs en gång, på en dator, av en av er. Använd ett privat Google-konto. Räkna med 10–15 minuter.
 
+**Vill du ha bilder?** Se [bildguiden](https://dwunome.github.io/foodstock/guide/). Där finns ringar runt allt du ska klicka på.
+
 ## 1. Skapa arket
 
 **Har du fått en länk till ett färdigt ark?** Öppna den, klicka på **Skapa en kopia** och gå till steg 2.
@@ -62,6 +64,8 @@ påminnelse kommer den nästa gång klockan blir 09.00, om varan inte har gått 
   **Ny version**. Då behålls adressen.
 
 ## Göra ett färdigt ark åt någon annan
+
+Med bilder: [gör ett färdigt ark](https://dwunome.github.io/foodstock/guide/mall.html).
 
 1. Skapa ett **nytt** ark enligt steg 1, men installera det inte. Använd inte ert eget ark, för då följer era varor med.
 2. Klicka på **Dela** och välj **Alla som har länken** och **Läsare** under Allmän åtkomst.

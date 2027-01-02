@@ -10,7 +10,7 @@ Matlager för hemmet: skanna varor, ange bäst före-datum och se vad som snart 
 2. Tryck på **⋮** och välj **Lägg till på startskärmen** eller **Installera app**.
 3. Starta sedan **Foodstock** från hemskärmen. Inget konto behövs.
 
-Ska ni vara flera om samma lager, eller vill du ha notiser: följ [guiden för Google-arket](google/README.md).
+Ska ni vara flera om samma lager, eller vill du ha notiser: följ [bildguiden](https://dwunome.github.io/foodstock/guide/) eller [textguiden](google/README.md).
 Är lagret redan delat: tryck på **Dela** i en ansluten telefon och skanna QR-koden med den nya telefonens kamera.
 
 ## För utvecklare
