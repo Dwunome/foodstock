@@ -6,7 +6,7 @@ Görs en gång, på en dator, av en av er. Använd ett privat Google-konto. Räk
 
 ## 1. Skapa arket
 
-**Har du fått en länk till ett färdigt ark?** Öppna den, klicka på **Skapa en kopia** och gå till steg 2.
+**Har du fått en länk till ett färdigt ark?** Öppna den, klicka på **Skapa en kopia** och gå till steg 2. ([Med bilder](https://dwunome.github.io/foodstock/guide/kopia.html).)
 
 Annars:
 
