@@ -61,9 +61,12 @@ function render() {
     const place = [item.location, item.category, notice].filter(Boolean).join(' · ');
     if (place) open.append(el('span', place));
     open.onclick = () => openEditor(item);
-    const use = el('button', 'Använd', 'use');
-    use.setAttribute('aria-label', `Använd en ${item.name}`);
-    use.onclick = () => changeWithUndo(item, () => store.useOne(item.id), `${item.name}: en använd`);
+    const last = item.quantity <= 1;
+    const use = el('button', '', 'use');
+    use.append(el('span', last ? '✕' : '−1'));
+    use.setAttribute('aria-label', last ? `Ta bort ${item.name}` : `Ta bort en ${item.name}`);
+    use.onclick = () => changeWithUndo(item, () => store.useOne(item.id),
+      last ? `${item.name} är borttagen` : `${item.name}: ${item.quantity - 1} st kvar`);
     const li = el('li', '');
     li.append(open, use);
     return li;
@@ -97,7 +100,7 @@ function toast(message, undo) {
   $('undo').hidden = !undo;
   $('undo').onclick = () => { $('toast').hidden = true; undo(); };
   $('toast').hidden = false;
-  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 6000);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 10000);
 }
 
 function openScanner() {
