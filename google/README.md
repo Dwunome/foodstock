@@ -6,10 +6,6 @@ Görs en gång, på en dator, av en av er. Använd ett privat Google-konto. Räk
 
 ## 1. Skapa arket
 
-**Har du fått en länk till ett färdigt ark?** Öppna den, klicka på **Skapa en kopia** och gå till steg 2. ([Med bilder](https://dwunome.github.io/foodstock/guide/kopia.html).)
-
-Annars:
-
 1. Öppna https://sheets.new och döp arket till **Foodstock**.
 2. Välj **Tillägg > Apps Script**.
 3. Ta bort det som står i `Code.gs` och klistra in allt från [Code.gs](Code.gs) (knappen **Copy raw file** på GitHub).
@@ -62,11 +58,3 @@ påminnelse kommer den nästa gång klockan blir 09.00, om varan inte har gått 
 - Flytta eller byt inte namn på de första nio kolumnerna. Egna kolumner går bra till höger om dem.
 - Om `Code.gs` uppdateras: klistra in den nya koden, välj **Implementera > Hantera implementeringar**, redigera och välj
   **Ny version**. Då behålls adressen.
-
-## Göra ett färdigt ark åt någon annan
-
-Med bilder: [gör ett färdigt ark](https://dwunome.github.io/foodstock/guide/mall.html).
-
-1. Skapa ett **nytt** ark enligt steg 1, men installera det inte. Använd inte ert eget ark, för då följer era varor med.
-2. Klicka på **Dela** och välj **Alla som har länken** och **Läsare** under Allmän åtkomst.
-3. Kopiera arkets adress och byt ut allt från och med `/edit` mot `/copy`. Den länken skickar du.

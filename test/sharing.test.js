@@ -201,7 +201,7 @@ test('reminders planned by the first version of the script stay', async t => {
   assert.equal(google.rows[1][8], '2027-01-12|7|2027-01-05');
 });
 
-test('a copy of the sheet can be installed and connected from its menu', t => {
+test('the sheet can be installed and connected from its menu', t => {
   const google = fakeGoogle();
   google.run('connectApp');
   assert.match(google.alert, /Installera först/);
