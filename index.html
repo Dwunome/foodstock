@@ -72,14 +72,17 @@
           </div>
         </div>
       </div>
-      <div role="group" aria-labelledby="notices-title">
-        <span id="notices-title" class="label">Notis innan bäst före (välj en eller flera)</span>
-        <div id="notices"></div>
-        <div class="row">
-          <input name="days" type="number" inputmode="numeric" min="0" max="365" step="1" placeholder="Eget antal dagar" aria-label="Eget antal dagar innan">
-          <button type="button" id="add-days" class="secondary">Lägg till</button>
+      <div class="row halves">
+        <label>Notis <select id="add-notice"></select></label>
+        <div>
+          <label for="days">Eget antal dagar</label>
+          <div class="stepper">
+            <input id="days" name="days" type="number" inputmode="numeric" min="0" max="365" step="1" placeholder="T.ex. 10" enterkeyhint="done">
+            <button type="button" id="add-days" class="secondary" aria-label="Lägg till notis">+</button>
+          </div>
         </div>
       </div>
+      <div id="notices" role="group" aria-label="Valda notiser"></div>
       <p id="notify-hint" class="hint"></p>
       <label>Kategori <select name="category"></select></label>
       <div class="actions">

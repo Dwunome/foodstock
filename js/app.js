@@ -21,7 +21,6 @@ let stopScanner = null;
 let stopDateScanner = null;
 let lookup = null;
 let notices = new Set(); // days before the expiry date, chosen in the form
-let offered = new Set();
 let toastTimer;
 
 const fill = (select, values, all) => select.replaceChildren(
@@ -128,7 +127,6 @@ function openEditor(item) {
   choose(field.location, item.location ?? '');
   choose(field.category, item.category ?? '');
   notices = new Set(notifyDays(isNew ? item.notify ?? store.lastNotify : item.notify));
-  offered = new Set([...NOTIFY_DAYS, ...notices]);
   field.days.value = '';
   showNotices();
   setQuantity(item.quantity ?? 1);
@@ -193,16 +191,16 @@ field.name.onkeydown = e => {
   field.name.blur();
   if (field.name.value.trim() && !field.expiry.value) openDateScanner();
 };
+const daysText = n => n === 0 ? 'Samma dag' : n === 1 ? '1 dag innan' : `${n} dagar innan`;
 function showNotices() {
-  $('notices').replaceChildren(...[...offered].sort((a, b) => a - b).map(n => {
-    const b = el('button', n === 0 ? 'Samma dag' : n === 1 ? '1 dag' : `${n} dagar`, 'chip');
+  const chosen = notifyDays(packDays(notices));
+  $('add-notice').replaceChildren(new Option(chosen.length ? 'Lägg till fler' : 'Ingen notis', ''),
+    ...NOTIFY_DAYS.filter(n => !notices.has(n)).map(n => new Option(daysText(n), n)));
+  $('notices').replaceChildren(...chosen.map(n => {
+    const b = el('button', `${daysText(n)} ✕`, 'chip');
     b.type = 'button';
-    b.setAttribute('aria-pressed', notices.has(n));
-    b.onclick = () => {
-      if (notices.has(n)) notices.delete(n); else addNotice(n);
-      showNotices();
-      [...$('notices').children].find(c => c.textContent === b.textContent)?.focus();
-    };
+    b.setAttribute('aria-label', `Ta bort notis: ${daysText(n)}`);
+    b.onclick = () => { notices.delete(n); showNotices(); $('add-notice').focus(); };
     return b;
   }));
   $('notify-hint').textContent = !store.link ? 'Notiser börjar fungera när lagret är delat.'
@@ -211,7 +209,6 @@ function showNotices() {
 function addNotice(n) {
   if (!store.severalNotices) notices.clear();
   notices.add(n);
-  offered.add(n);
 }
 // Takes the number of days that was typed. Returns false when it is not valid.
 function takeTypedDays() {
@@ -221,6 +218,7 @@ function takeTypedDays() {
   showNotices();
   return true;
 }
+$('add-notice').onchange = () => { addNotice(Number($('add-notice').value)); showNotices(); };
 $('add-days').onclick = takeTypedDays;
 field.days.onkeydown = e => {
   if (e.key !== 'Enter') return;
