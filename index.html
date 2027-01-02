@@ -73,7 +73,13 @@
         </div>
       </div>
       <div class="row halves">
-        <label>Notis <select id="add-notice"></select></label>
+        <div>
+          <div class="with-info">
+            <label for="add-notice">Notis</label>
+            <button type="button" id="notice-info" aria-label="Förslag på notiser" aria-expanded="false" aria-controls="notice-tips"><span>i</span></button>
+          </div>
+          <select id="add-notice"></select>
+        </div>
         <div>
           <label for="days">Eget antal dagar</label>
           <div class="stepper">
@@ -81,6 +87,15 @@
             <button type="button" id="add-days" class="secondary" aria-label="Lägg till notis">+</button>
           </div>
         </div>
+      </div>
+      <div id="notice-tips" hidden>
+        <strong>Förslag, dagar innan</strong>
+        <dl>
+          <dt>Konserver, pasta, ris</dt><dd>30 och 7</dd>
+          <dt>Mjöl, kryddor, storpack</dt><dd>60 och 14</dd>
+          <dt>Kylvaror som håller i veckor</dt><dd>7 och 1</dd>
+          <dt>Färskvaror</dt><dd>1</dd>
+        </dl>
       </div>
       <div id="notices" role="group" aria-label="Valda notiser"></div>
       <p id="notify-hint" class="hint"></p>

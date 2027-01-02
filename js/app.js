@@ -129,6 +129,7 @@ function openEditor(item) {
   notices = new Set(notifyDays(isNew ? item.notify ?? store.lastNotify : item.notify));
   field.days.value = '';
   showNotices();
+  showTips(false);
   setQuantity(item.quantity ?? 1);
   $('save-next').hidden = !isNew;
   $('delete').hidden = isNew;
@@ -218,6 +219,11 @@ function takeTypedDays() {
   showNotices();
   return true;
 }
+function showTips(open) {
+  $('notice-tips').hidden = !open;
+  $('notice-info').setAttribute('aria-expanded', open);
+}
+$('notice-info').onclick = () => showTips($('notice-tips').hidden);
 $('add-notice').onchange = () => { addNotice(Number($('add-notice').value)); showNotices(); };
 $('add-days').onclick = takeTypedDays;
 field.days.onkeydown = e => {

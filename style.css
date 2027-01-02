@@ -43,6 +43,12 @@ label { display:block; font-size:.9rem; } label input, label select { margin-top
 .hint:empty, #notices:empty { display:none; }
 #notices { display:flex; flex-wrap:wrap; gap:8px; margin-top:-4px; }
 .chip { padding:0 14px; border-color:var(--line); background:var(--card); color:var(--text); font-size:.95rem; font-weight:400; }
+.with-info { position:relative; font-size:.9rem; } #add-notice { margin-top:4px; }
+#notice-info { position:absolute; top:-14px; left:36px; width:48px; padding:0; border:0; background:none; color:var(--accent); }
+#notice-info span { display:block; width:20px; margin:auto; border:1.5px solid; border-radius:50%; font:700 .8rem/17px Georgia,serif; }
+#notice-info[aria-expanded=true] span { background:var(--accent); border-color:var(--accent); color:var(--on); }
+#notice-tips { padding:10px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); font-size:.9rem; }
+#notice-tips dl { display:grid; grid-template-columns:1fr auto; gap:4px 12px; margin:6px 0 0; } #notice-tips dd { margin:0; font-weight:600; }
 h2:focus { outline:none; }
 .stack p, .hint { margin:0; } .hint { color:var(--muted); font-size:.9rem; margin-top:-6px; } .error { color:var(--bad); } .error:empty { display:none; } a { color:var(--accent); }
 #sync-status { max-width:640px; margin:-8px auto 0; padding:0 16px; color:var(--muted); font-size:.9rem; } #sync-status.problem { color:var(--bad); }
