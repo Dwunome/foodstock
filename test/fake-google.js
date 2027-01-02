@@ -41,10 +41,16 @@ export function fakeGoogle(now = () => new Date()) {
     },
   };
   class Now extends Date { constructor(...a) { super(...(a.length ? a : [now().getTime()])); } }
+  const ui = {
+    ButtonSet: {}, Button: { OK: 'ok' }, alert: m => { g.alert = m; }, showModalDialog: html => { g.dialog = html.body; },
+    prompt: () => ({ getSelectedButton: () => 'ok', getResponseText: () => g.answer }),
+  };
+  const page = body => ({ body, setWidth() { return this; }, setHeight() { return this; } });
   const text = s => ({ body: s, setMimeType() { return this; } });
   const context = vm.createContext({
     console: { log() {}, error() {} }, Date: Now,
-    SpreadsheetApp: { getActiveSpreadsheet: () => ss, flush() {} },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ss, flush() {}, getUi: () => ui },
+    HtmlService: { createHtmlOutput: page },
     PropertiesService: { getScriptProperties: () => ({
       getProperty: k => g.props[k] ?? null, setProperty: (k, v) => { g.props[k] = v; }, deleteProperty: k => { delete g.props[k]; } }) },
     CalendarApp: { createCalendar: () => (g.calendar = calendar), getCalendarById: () => g.calendar },

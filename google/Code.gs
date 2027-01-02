@@ -44,13 +44,29 @@ function setup() {
 }
 
 function onOpen() {
-  SpreadsheetApp.getUi().createMenu('Foodstock').addItem('Anslut appen', 'connectApp').addToUi();
+  SpreadsheetApp.getUi().createMenu('Foodstock')
+    .addItem('1. Installera', 'install')
+    .addItem('2. Anslut appen', 'connectApp')
+    .addToUi();
+}
+
+/** The same as setup, for the menu in the sheet. */
+function install() {
+  setup();
+  const html = `<div style="font:15px/1.5 sans-serif"><p><b>Installationen är klar.</b> Nu ska skriptet publiceras, så att telefonen når det:</p>
+    <ol><li>Välj <b>Tillägg &gt; Apps Script</b> i arkets meny.</li>
+    <li>Klicka på <b>Implementera &gt; Ny implementering</b>.</li>
+    <li>Klicka på kugghjulet och välj <b>Webbapp</b>.</li>
+    <li>Kör som: <b>Jag</b>. Vem har åtkomst: <b>Alla</b>.</li>
+    <li>Klicka på <b>Implementera</b> och kopiera adressen som slutar på <b>/exec</b>.</li>
+    <li>Gå tillbaka hit och välj <b>Foodstock &gt; 2. Anslut appen</b>.</li></ol></div>`;
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(460).setHeight(360), 'Nästa steg');
 }
 
 function connectApp() {
   const ui = SpreadsheetApp.getUi();
   const key = PropertiesService.getScriptProperties().getProperty('KEY');
-  if (!key) return ui.alert('Kör funktionen setup i Apps Script först.');
+  if (!key) return ui.alert('Välj Foodstock > 1. Installera först.');
   const answer = ui.prompt('Anslut appen', 'Klistra in webbappens URL (slutar på /exec):', ui.ButtonSet.OK_CANCEL);
   if (answer.getSelectedButton() !== ui.Button.OK) return;
   const url = answer.getResponseText().trim();
@@ -58,9 +74,18 @@ function connectApp() {
     return ui.alert('Det är inte rätt adress. Den ska börja med https://script.google.com/ och sluta på /exec.');
   }
   const link = `${APP_URL}#connect=${encodeURIComponent(url)}&key=${key}`;
-  const html = `<p style="font:16px sans-serif">Öppna länken och tryck Anslut. Dela den bara med dem som ska ha tillgång till lagret.</p>
-    <p style="font:16px sans-serif"><a href="${link.replace(/&/g, '&amp;')}" target="_blank">Öppna Foodstock</a></p>`;
-  ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(420).setHeight(160), 'Anslut appen');
+  // The link still works if the QR code cannot be drawn.
+  const html = `<div style="font:15px/1.5 sans-serif"><div id="qr" style="width:260px;margin:auto"></div>
+    <p>Skanna koden med telefonens vanliga kamera, öppna länken i Chrome och tryck <b>Anslut</b>. Visa den bara för dem som ska ha tillgång till lagret.</p>
+    <p><a href="${link.replace(/&/g, '&amp;')}" target="_blank">Öppna Foodstock på den här datorn</a></p></div>
+    <script type="module">
+      import qrcode from '${APP_URL}vendor/qrcode/qrcode.js';
+      const qr = qrcode(0, 'M');
+      qr.addData('${link}');
+      qr.make();
+      document.getElementById('qr').innerHTML = qr.createSvgTag({ scalable: true, margin: 4 });
+    </script>`;
+  ui.showModalDialog(HtmlService.createHtmlOutput(html).setWidth(420).setHeight(460), 'Anslut appen');
 }
 
 function doGet() {

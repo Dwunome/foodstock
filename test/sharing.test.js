@@ -200,3 +200,19 @@ test('reminders planned by the first version of the script stay', async t => {
   assert.deepEqual(events(), []);
   assert.equal(google.rows[1][8], '2027-01-12|7|2027-01-05');
 });
+
+test('a copy of the sheet can be installed and connected from its menu', t => {
+  const google = fakeGoogle();
+  google.run('connectApp');
+  assert.match(google.alert, /Installera först/);
+  google.run('install');
+  assert.match(google.dialog, /Ny implementering/);
+  assert.equal(google.rows.length, 1);
+  google.alert = ''; google.dialog = '';
+  google.answer = 'https://docs.google.com/x'; google.run('connectApp');
+  assert.match(google.alert, /inte rätt adress/);
+  assert.equal(google.dialog, '');
+  google.answer = ` ${url} `; google.run('connectApp');
+  const link = google.dialog.match(/addData\('(.+)'\)/)[1];
+  assert.deepEqual(parseLink(link), { url, key: google.props.KEY });
+});

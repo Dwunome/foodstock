@@ -1,25 +1,30 @@
 # Delat lager och notiser med Google
 
-Görs en gång, på en dator, av en av er. Använd ett privat Google-konto. Räkna med en kvart.
+Görs en gång, på en dator, av en av er. Använd ett privat Google-konto. Räkna med 10–15 minuter.
 
 ## 1. Skapa arket
+
+**Har du fått en länk till ett färdigt ark?** Öppna den, klicka på **Skapa en kopia** och gå till steg 2.
+
+Annars:
 
 1. Öppna https://sheets.new och döp arket till **Foodstock**.
 2. Välj **Tillägg > Apps Script**.
 3. Ta bort det som står i `Code.gs` och klistra in allt från [Code.gs](Code.gs) (knappen **Copy raw file** på GitHub).
-4. Spara med Ctrl+S.
+4. Spara med Ctrl+S, gå tillbaka till arket och ladda om sidan.
 
-## 2. Kör installationen
+## 2. Installera
 
-1. Välj funktionen **setup** i listan ovanför koden och klicka på **Kör**.
-2. Klicka på **Granska behörigheter** och välj ditt konto.
-3. Google varnar för att appen inte är verifierad, eftersom det är ditt eget skript. Klicka på **Avancerat**, gå vidare till projektet och godkänn.
+1. Vänta några sekunder tills menyn **Foodstock** syns i arket. Välj **1. Installera**.
+2. Google ber om behörighet. Välj ditt konto. Google varnar för att appen inte är verifierad, eftersom det är ditt eget skript.
+   Klicka på **Avancerat**, gå vidare till projektet och godkänn.
+3. Händer inget mer: välj **1. Installera** en gång till.
 
 Nu finns fliken **Lager** i arket och kalendern **Foodstock** i Google Kalender.
 
 ## 3. Publicera skriptet
 
-1. Välj **Implementera > Ny implementering**.
+1. Välj **Tillägg > Apps Script**, och sedan **Implementera > Ny implementering**.
 2. Klicka på kugghjulet och välj **Webbapp**.
 3. Kör som: **Jag**. Vem har åtkomst: **Alla** (inte "Alla med ett Google-konto").
 4. Klicka på **Implementera** och kopiera webbappens URL, den som slutar på `/exec`.
@@ -28,10 +33,10 @@ Nu finns fliken **Lager** i arket och kalendern **Foodstock** i Google Kalender.
 
 ## 4. Anslut telefonerna
 
-1. Ladda om arket. Efter några sekunder syns menyn **Foodstock**. Välj **Anslut appen**.
-2. Klistra in URL:en, öppna länken och tryck **Anslut**.
-3. Tryck **Dela** i appen på datorn. Skanna QR-koden med varje telefons kamera, öppna länken i Chrome och tryck **Anslut**.
+1. Gå tillbaka till arket, välj **Foodstock > 2. Anslut appen** och klistra in URL:en.
+2. Skanna QR-koden med varje telefons kamera, öppna länken i Chrome och tryck **Anslut**.
 
+Fler telefoner kan anslutas senare: tryck **Dela** i en telefon som redan är ansluten.
 Länken och QR-koden fungerar som en nyckel till lagret. Dela dem bara med varandra.
 
 ## 5. Slå på notiserna
@@ -55,3 +60,9 @@ påminnelse kommer den nästa gång klockan blir 09.00, om varan inte har gått 
 - Flytta eller byt inte namn på de första nio kolumnerna. Egna kolumner går bra till höger om dem.
 - Om `Code.gs` uppdateras: klistra in den nya koden, välj **Implementera > Hantera implementeringar**, redigera och välj
   **Ny version**. Då behålls adressen.
+
+## Göra ett färdigt ark åt någon annan
+
+1. Skapa ett **nytt** ark enligt steg 1, men installera det inte. Använd inte ert eget ark, för då följer era varor med.
+2. Klicka på **Dela** och välj **Alla som har länken** och **Läsare** under Allmän åtkomst.
+3. Kopiera arkets adress och byt ut allt från och med `/edit` mot `/copy`. Den länken skickar du.
