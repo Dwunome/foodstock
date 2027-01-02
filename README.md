@@ -2,7 +2,18 @@
 
 Matlager för hemmet: skanna varor, ange bäst före-datum och se vad som snart går ut.
 
-## Starta
+## Öppna appen
+
+**https://dwunome.github.io/foodstock/**
+
+1. Öppna adressen i **Chrome** på en Android-telefon.
+2. Tryck på **⋮** och välj **Lägg till på startskärmen** eller **Installera app**.
+3. Starta sedan **Foodstock** från hemskärmen. Inget konto behövs.
+
+Ska ni vara flera om samma lager, eller vill du ha notiser: följ [guiden för Google-arket](google/README.md).
+Är lagret redan delat: tryck på **Dela** i en ansluten telefon och skanna QR-koden med den nya telefonens kamera.
+
+## För utvecklare
 
     npm start        # http://localhost:8080
     npm test
