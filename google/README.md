@@ -27,7 +27,8 @@ Nu finns fliken **Lager** i arket och kalendern **Foodstock** i Google Kalender.
 3. Kör som: **Jag**. Vem har åtkomst: **Alla** (inte "Alla med ett Google-konto").
 4. Klicka på **Implementera** och kopiera webbappens URL, den som slutar på `/exec`.
 
-"Alla" betyder att adressen går att nå utan inloggning, men skriptet svarar bara den som har den hemliga nyckeln.
+Välj "Alla" även om du är ensam om lagret. Appen loggar inte in hos Google, så annars når inte ens din egen telefon arket.
+Ingen annan ser varorna: skriptet svarar bara den som har den hemliga nyckeln.
 
 ## 4. Anslut telefonerna
 
