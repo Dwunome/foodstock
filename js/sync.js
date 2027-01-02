@@ -47,7 +47,7 @@ export class Sync {
       const reply = await res.json();
       if (this.store.link?.url !== link.url) return; // disconnected meanwhile
       if (!reply.ok) { this.onStatus('refused', reply.error); return; }
-      if (this.store.applyRemote(reply.items, revs)) this.onData();
+      if (this.store.applyRemote(reply.items, revs, reply.version)) this.onData();
       this.onStatus(reply.calendar ? 'ok' : 'calendar');
     } catch (e) {
       console.warn('Sync failed', e);

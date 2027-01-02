@@ -4,13 +4,13 @@ import { cleanBarcode, lookupName } from './products.js';
 import { scanBarcode } from './scanner.js';
 import { scanDate } from './date-scanner.js';
 import { makeXlsx } from './xlsx.js';
+import { notifyDays, notifyText, packDays } from './notify.js';
 import { Sync, parseLink, makeLink } from './sync.js';
 
 const LOCATIONS = ['Kyl', 'Frys', 'Skafferi', 'Övrigt'];
 const CATEGORIES = ['Mejeri', 'Kött och fisk', 'Frukt och grönt', 'Bröd', 'Torrvaror', 'Konserver', 'Färdigmat', 'Dryck', 'Övrigt'];
 
-const NOTIFY_DAYS = [0, 1, 2, 3, 5, 7, 14, 30];
-const notifyText = n => n === 0 ? 'Samma dag' : n === 1 ? '1 dag innan' : `${n} dagar innan`;
+const NOTIFY_DAYS = [0, 1, 7, 14, 30];
 
 const $ = id => document.getElementById(id);
 const store = new Store();
@@ -20,6 +20,8 @@ let editing = null;      // the item in the form; has an id when it already exis
 let stopScanner = null;
 let stopDateScanner = null;
 let lookup = null;
+let notices = new Set(); // days before the expiry date, chosen in the form
+let offered = new Set();
 let toastTimer;
 
 const fill = (select, values, all) => select.replaceChildren(
@@ -28,7 +30,6 @@ fill($('filter-location'), LOCATIONS, 'Alla platser');
 fill($('filter-category'), CATEGORIES, 'Alla kategorier');
 fill(field.location, LOCATIONS, 'Ej vald');
 fill(field.category, CATEGORIES, 'Ej vald');
-field.notify.replaceChildren(new Option('Ingen notis', ''), ...NOTIFY_DAYS.map(n => new Option(notifyText(n), n)));
 
 // The sheet may hold values that are not in the list, so add them instead of losing them.
 function choose(select, value, label = value) {
@@ -57,7 +58,7 @@ function render() {
     const open = el('button', '', 'item');
     open.append(el('strong', item.quantity > 1 ? `${item.name} (${item.quantity} st)` : item.name),
       el('span', expiry.text, expiry.level));
-    const notice = item.expiry && item.notify != null && `Notis ${notifyText(item.notify).toLowerCase()}`;
+    const notice = item.expiry && item.notify != null && `Notis ${notifyText(item.notify)}`;
     const place = [item.location, item.category, notice].filter(Boolean).join(' · ');
     if (place) open.append(el('span', place));
     open.onclick = () => openEditor(item);
@@ -126,9 +127,10 @@ function openEditor(item) {
   $('names').replaceChildren(...store.names().map(n => new Option(n)));
   choose(field.location, item.location ?? '');
   choose(field.category, item.category ?? '');
-  const notify = (isNew ? item.notify ?? store.lastNotify : item.notify) ?? '';
-  choose(field.notify, notify, notifyText(notify));
-  $('notify-hint').hidden = Boolean(store.link);
+  notices = new Set(notifyDays(isNew ? item.notify ?? store.lastNotify : item.notify));
+  offered = new Set([...NOTIFY_DAYS, ...notices]);
+  field.days.value = '';
+  showNotices();
   setQuantity(item.quantity ?? 1);
   $('save-next').hidden = !isNew;
   $('delete').hidden = isNew;
@@ -191,6 +193,40 @@ field.name.onkeydown = e => {
   field.name.blur();
   if (field.name.value.trim() && !field.expiry.value) openDateScanner();
 };
+function showNotices() {
+  $('notices').replaceChildren(...[...offered].sort((a, b) => a - b).map(n => {
+    const b = el('button', n === 0 ? 'Samma dag' : n === 1 ? '1 dag' : `${n} dagar`, 'chip');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', notices.has(n));
+    b.onclick = () => {
+      if (notices.has(n)) notices.delete(n); else addNotice(n);
+      showNotices();
+      [...$('notices').children].find(c => c.textContent === b.textContent)?.focus();
+    };
+    return b;
+  }));
+  $('notify-hint').textContent = !store.link ? 'Notiser börjar fungera när lagret är delat.'
+    : store.severalNotices ? '' : 'Uppdatera skriptet i arket för att kunna välja flera notiser.';
+}
+function addNotice(n) {
+  if (!store.severalNotices) notices.clear();
+  notices.add(n);
+  offered.add(n);
+}
+// Takes the number of days that was typed. Returns false when it is not valid.
+function takeTypedDays() {
+  if (!field.days.reportValidity()) return false;
+  if (field.days.value !== '') addNotice(field.days.valueAsNumber);
+  field.days.value = '';
+  showNotices();
+  return true;
+}
+$('add-days').onclick = takeTypedDays;
+field.days.onkeydown = e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  takeTypedDays();
+};
 function limitSteps() {
   const n = field.quantity.valueAsNumber;
   $('fewer').disabled = n <= 1;
@@ -216,11 +252,12 @@ form.onsubmit = e => {
   e.preventDefault();
   const name = field.name.value.trim();
   if (!name) { field.name.value = ''; form.reportValidity(); return; }
+  if (!takeTypedDays()) return;
   const next = e.submitter?.value === 'next' && !$('save-next').hidden;
   const saved = attempt(() => store.save({
     id: editing.id, barcode: editing.barcode ?? '', name, expiry: field.expiry.value,
     location: field.location.value, category: field.category.value, quantity: field.quantity.valueAsNumber,
-    notify: field.notify.value === '' ? null : Number(field.notify.value),
+    notify: packDays(notices),
   }));
   if (!saved) { $('lookup').textContent = 'Det gick inte att spara i telefonen.'; return; }
   $('editor').close();
@@ -234,7 +271,7 @@ $('delete').onclick = () => {
 };
 
 $('export').onclick = () => {
-  const rows = store.list().map(i => [i.name, i.quantity, i.expiry ? new Date(i.expiry) : '', i.notify ?? '', i.location, i.category, i.barcode]);
+  const rows = store.list().map(i => [i.name, i.quantity, i.expiry ? new Date(i.expiry) : '', Array.isArray(i.notify) ? i.notify.join(', ') : i.notify ?? '', i.location, i.category, i.barcode]);
   const blob = makeXlsx([['Vara', 'Antal', 'Bäst före', 'Notis (dagar innan)', 'Plats', 'Kategori', 'Streckkod'], ...rows], [32, 8, 12, 20, 12, 18, 16]);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

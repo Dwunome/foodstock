@@ -40,6 +40,10 @@ label { display:block; font-size:.9rem; } label input, label select { margin-top
 .row { display:grid; grid-template-columns:3fr 2fr; gap:8px; align-items:end; } .row button { padding:0 8px; } .halves { grid-template-columns:minmax(0,1fr) minmax(160px,1fr); }
 .stepper { display:flex; gap:4px; margin-top:4px; } .stepper button { flex:0 0 48px; padding:0; font-size:1.4rem; touch-action:manipulation; } .stepper button:disabled { opacity:.4; }
 .stepper input { padding:0 2px; text-align:center; appearance:textfield; } .stepper input::-webkit-inner-spin-button { appearance:none; }
+.label { font-size:.9rem; } .hint:empty { display:none; }
+#notices { display:flex; flex-wrap:wrap; gap:8px; margin:4px 0 8px; }
+.chip { padding:0 14px; border-color:var(--line); background:var(--card); color:var(--text); font-weight:400; }
+.chip[aria-pressed=true] { border-color:var(--accent); background:var(--accent); color:var(--on); font-weight:600; }
 h2:focus { outline:none; }
 .stack p, .hint { margin:0; } .hint { color:var(--muted); font-size:.9rem; margin-top:-6px; } .error { color:var(--bad); } .error:empty { display:none; } a { color:var(--accent); }
 #sync-status { max-width:640px; margin:-8px auto 0; padding:0 16px; color:var(--muted); font-size:.9rem; } #sync-status.problem { color:var(--bad); }

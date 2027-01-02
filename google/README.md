@@ -50,8 +50,8 @@ påminnelse kommer den nästa gång klockan blir 09.00, om varan inte har gått 
 
 ## Bra att veta
 
-- Ni kan ändra direkt i arket. Skriv datum som `2027-01-31` och notis som antal dagar. Kalendern uppdateras när någon av er
-  ändrar något i appen, annars en gång per dygn.
+- Ni kan ändra direkt i arket. Skriv datum som `2027-01-31` och notis som antal dagar, till exempel `7`, eller `30, 7`
+  för flera notiser. Kalendern uppdateras när någon av er ändrar något i appen, annars en gång per dygn.
 - Flytta eller byt inte namn på de första nio kolumnerna. Egna kolumner går bra till höger om dem.
 - Om `Code.gs` uppdateras: klistra in den nya koden, välj **Implementera > Hantera implementeringar**, redigera och välj
   **Ny version**. Då behålls adressen.

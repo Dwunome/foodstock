@@ -166,3 +166,37 @@ test('setup can run twice', t => {
   assert.equal(google.triggers.length, 1);
   assert.equal(google.rows.length, 1);
 });
+
+test('an item can have several reminders', async t => {
+  const { phone, link, google, events, clock } = setup(t);
+  const a = phone(), b = phone(); a.store.connect(link); b.store.connect(link);
+  const id = a.store.save(item('Ost', '2027-01-20', [14, 7, 0]));
+  a.store.save(item('Fisk', '2027-01-04', [30, 14, 1]));
+  await a.sync.now(); await b.sync.now();
+  assert.equal(google.rows[1][3], '14, 7, 0');
+  assert.deepEqual(b.store.get(id).notify, [14, 7, 0]);
+  assert.equal(b.store.severalNotices, true);
+  const days = () => events().map(e => `${e[0].slice(5, 10)} ${e[1]}`).sort();
+  // The two that are late for Fisk become one.
+  assert.deepEqual(days(), ['01-02 Fisk går ut om 2 dagar', '01-03 Fisk går ut i morgon', '01-06 Ost går ut om 14 dagar',
+    '01-13 Ost går ut om 7 dagar', '01-20 Ost går ut i dag']);
+
+  // One that was already sent does not come again when another is added.
+  clock.now = new Date('2027-01-07T12:00:00Z');
+  b.store.save({ ...b.store.get(id), notify: [14, 7, 1] }); await b.sync.now();
+  assert.deepEqual(days().filter(d => d.includes('Ost')), ['01-06 Ost går ut om 14 dagar', '01-13 Ost går ut om 7 dagar', '01-19 Ost går ut i morgon']);
+
+  google.rows[1][3] = '3; 1'; google.run('daily'); await a.sync.now();
+  assert.deepEqual(a.store.get(id).notify, [3, 1]);
+  google.rows[1][3] = 'ofta'; await a.sync.now();
+  assert.equal(a.store.get(id).notify, null);
+});
+
+test('reminders planned by the first version of the script stay', async t => {
+  const { phone, link, google, events, clock } = setup(t);
+  clock.now = new Date('2027-01-10T12:00:00Z');
+  google.rows.push(['Ost', '1', '2027-01-12', '7', '', '', '', 'x1', '2027-01-12|7|2027-01-05']);
+  const a = phone(); a.store.connect(link); await a.sync.now();
+  assert.deepEqual(events(), []);
+  assert.equal(google.rows[1][8], '2027-01-12|7|2027-01-05');
+});

@@ -10,6 +10,8 @@ const REMIND_AT = '09:00';
 // The app uses columns A to I. Columns further to the right are left alone.
 const HEADERS = ['Vara', 'Antal', 'Bäst före', 'Notis (dagar innan)', 'Plats', 'Kategori', 'Streckkod', 'ID', 'Påminnelse'];
 const ID = 7, PLAN = 8;
+// Tells the app what this script can do. 2: several reminders per item.
+const VERSION = 2;
 
 /** Run once from the editor. Safe to run again. */
 function setup() {
@@ -103,7 +105,7 @@ function sync(changes, always) {
       }
     }
     SpreadsheetApp.flush();
-    return { ok: true, calendar, items: rows.map(r => r.item) };
+    return { ok: true, version: VERSION, calendar, items: rows.map(r => r.item) };
   } finally {
     lock.releaseLock();
   }
@@ -132,7 +134,6 @@ function readRows(sheet) {
       sheet.getRange(i + 2, ID + 1).setValue(id);
     }
     seen.add(id);
-    const days = String(v[3]).trim();
     rows.push({
       row: i + 2,
       plan: String(v[PLAN]),
@@ -140,7 +141,7 @@ function readRows(sheet) {
         id, name,
         quantity: Math.max(1, Math.round(Number(v[1])) || 1),
         expiry: isoDate(v[2]),
-        notify: /^\d{1,3}$/.test(days) ? Number(days) : null,
+        notify: packDays(/^\s*\d{1,3}([\s,;]+\d{1,3})*\s*$/.test(v[3]) ? String(v[3]).match(/\d+/g).map(Number) : []),
         location: String(v[4]), category: String(v[5]), barcode: String(v[6]),
       },
     });
@@ -160,7 +161,7 @@ function writeChanges(sheet, changes) {
       return;
     }
     const values = [text(c.name, 120), Math.max(1, Math.round(Number(c.quantity)) || 1), isoDate(c.expiry),
-      Number.isInteger(c.notify) && c.notify >= 0 ? c.notify : '', text(c.location, 60), text(c.category, 60), text(c.barcode, 20), c.id];
+      listDays(packDays(listDays(c.notify).filter(n => Number.isInteger(n) && n >= 0 && n <= 999))).join(', '), text(c.location, 60), text(c.category, 60), text(c.barcode, 20), c.id];
     if (!values[0]) values[0] = 'Namnlös vara';
     if (index >= 0) sheet.getRange(index + 2, 1, 1, values.length).setValues([values]);
     else added.push(values);
@@ -172,6 +173,14 @@ function writeChanges(sheet, changes) {
     sheet.getRange(first, 1, added.length, added[0].length).setNumberFormat('@').setValues(added);
   }
   removed.sort((a, b) => b - a).forEach(row => sheet.deleteRow(row));
+}
+
+// Reminders are null, a number of days, or a list with most days first.
+function listDays(notify) { return notify == null ? [] : [].concat(notify); }
+
+function packDays(days) {
+  const list = [...new Set(days)].sort((a, b) => b - a);
+  return list.length > 1 ? list : list.length ? list[0] : null;
 }
 
 // A value that starts with = or + would become a formula.
@@ -193,8 +202,8 @@ function addDays(iso, days) {
 }
 
 /**
- * Stores "expiry|days|reminder date" per row. The date is only worked out again when expiry or days
- * change, so an item that is added late gets one reminder, not one every day.
+ * Stores "expiry|days|reminder dates" per row, with a date for each number of days. A date is only worked
+ * out once for an expiry date, so an item that is added late gets one reminder, not one every day.
  */
 function planReminders(sheet, rows) {
   const now = new Date();
@@ -203,13 +212,19 @@ function planReminders(sheet, rows) {
   let changed = false;
   rows.forEach(r => {
     const { expiry, notify } = r.item;
+    const days = listDays(notify);
     let plan = '';
-    if (expiry && notify !== null) {
-      const prefix = `${expiry}|${notify}|`;
-      if (r.plan.startsWith(prefix)) return;
-      const wanted = addDays(expiry, -notify);
-      const date = wanted < first ? first : wanted;
-      plan = prefix + (date <= expiry ? date : '');
+    if (expiry && days.length) {
+      const [oldExpiry, oldDays = '', oldDates = ''] = r.plan.split('|');
+      const known = oldExpiry === expiry ? oldDays.split(',') : [];
+      const dates = days.map(n => {
+        const index = known.indexOf(String(n));
+        if (index >= 0) return oldDates.split(',')[index] || '';
+        const wanted = addDays(expiry, -n);
+        const date = wanted < first ? first : wanted;
+        return date <= expiry ? date : '';
+      });
+      plan = [expiry, days, dates].join('|');
     }
     if (plan === r.plan) return;
     sheet.getRange(r.row, PLAN + 1).setValue(plan);
@@ -226,8 +241,9 @@ function updateCalendar(rows) {
   const now = new Date();
   const days = {};
   rows.forEach(r => {
-    const date = r.plan.split('|')[2];
-    if (date) (days[date] = days[date] || []).push(r.item);
+    new Set((r.plan.split('|')[2] || '').split(',')).forEach(date => {
+      if (date) (days[date] = days[date] || []).push(r.item);
+    });
   });
 
   const wanted = new Map();

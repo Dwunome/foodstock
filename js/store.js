@@ -22,6 +22,8 @@ export class Store {
   }
 
   get link() { return this.data.link; }
+  // An older script in the sheet keeps only one notice per item.
+  get severalNotices() { return !this.link || this.data.version >= 2; }
   get lastNotify() { return this.data.lastNotify ?? null; }
   get(id) { return this.data.items.find(i => i.id === id); }
   product(barcode) { return Object.hasOwn(this.data.products, barcode) ? this.data.products[barcode] : undefined; }
@@ -76,9 +78,10 @@ export class Store {
 
   // Takes over the sheet's list, but keeps what was changed here after the changes were sent.
   // Returns true when something changed.
-  applyRemote(items, sentRevs) {
+  applyRemote(items, sentRevs, version = 1) {
     const before = JSON.stringify(this.data);
     this.#commit(data => {
+      data.version = version;
       for (const [id, rev] of Object.entries(sentRevs)) if (data.dirty[id] === rev) delete data.dirty[id];
       data.items = [...items.filter(i => !(i.id in data.dirty)), ...data.items.filter(i => i.id in data.dirty)];
       for (const i of items) if (i.barcode && !Object.hasOwn(data.products, i.barcode)) data.products[i.barcode] = product(i);
